@@ -1,0 +1,54 @@
+2026-07-31 19:24:18 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 19:24:18 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-07-31 19:24:19 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 19:42:09 | INFO     | __main__:main - MCP server stopped
+2026-07-31 19:51:50 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 19:51:50 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-07-31 19:51:51 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 19:51:53 | INFO     | __main__:main - MCP server stopped
+2026-07-31 19:53:44 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 19:53:44 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-07-31 19:53:44 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 19:54:47 | INFO     | __main__:main - MCP server stopped
+2026-07-31 20:07:10 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 20:07:10 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-07-31 20:07:10 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 22:14:05 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 22:14:05 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-07-31 22:14:05 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 22:14:05 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 22:14:06 | INFO     | __main__:main - MCP server stopped
+2026-07-31 22:14:10 | INFO     | __main__:main - MCP server stopped
+2026-07-31 22:15:09 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 22:15:09 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-07-31 22:15:09 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 22:17:12 | INFO     | __main__:main - MCP server stopped
+2026-07-31 22:18:28 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 22:18:28 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-07-31 22:18:28 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 22:18:28 | INFO     | __main__:main - Network transport streamable-http listening at http://127.0.0.1:8765/mcp
+2026-07-31 22:34:02 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-07-31 22:34:02 | INFO     | __main__:main - CorelDRAW connected
+2026-07-31 22:34:02 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-07-31 22:37:38 | INFO     | __main__:main - MCP server stopped
+2026-08-01 08:45:26 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-08-01 08:45:26 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-08-01 08:45:26 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-08-01 08:45:26 | INFO     | __main__:main - Network transport streamable-http listening at http://127.0.0.1:8765/mcp
+2026-08-01 08:49:19 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-08-01 08:49:20 | INFO     | __main__:main - CorelDRAW connected
+2026-08-01 08:49:20 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-08-01 08:49:27 | INFO     | __main__:main - MCP server stopped
+2026-08-01 08:51:46 | INFO     | __main__:main - MCP server stopped
+2026-08-01 08:57:33 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-08-01 08:57:33 | INFO     | __main__:main - CorelDRAW connected
+2026-08-01 08:57:34 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-08-01 09:01:43 | INFO     | __main__:main - MCP server stopped
+2026-08-01 09:07:22 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-08-01 09:07:22 | INFO     | __main__:main - CorelDRAW connected
+2026-08-01 09:07:22 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-08-01 09:24:31 | INFO     | __main__:main - Starting CorelDRAW Live MCP Server...
+2026-08-01 09:24:31 | WARNING  | __main__:main - CorelDRAW is not connected; tools will retry attachment lazily
+2026-08-01 09:24:31 | INFO     | __main__:main - Tools registered (profile=compact)
+2026-08-01 09:24:31 | INFO     | __main__:main - Network transport streamable-http listening at http://127.0.0.1:8765/mcp
+2026-08-01 09:33:04 | INFO     | __main__:main - MCP server stopped
