@@ -15,11 +15,37 @@ _MCP_TRANSPORT = os.environ.get("MCP_TRANSPORT", "stdio")
 _MCP_HOST = os.environ.get("MCP_HOST", "127.0.0.1")
 _MCP_PORT = int(os.environ.get("MCP_PORT", "8765"))
 
-mcp = FastMCP("coreldraw-live")
+SERVER_INSTRUCTIONS = """CorelDRAW live editing.
+
+Workflow: corel_status -> attach_active_document (or attach_open_document / open_document /
+create_new_document) -> inspect_document -> apply_operations with the returned revision ->
+render_preview to check the result. Save only when the user asks.
+
+- All geometry is millimetres from the page top-left corner, y downward.
+- apply_operations is atomic: one batch is one CorelDRAW undo step, and a failing operation
+  rolls the whole batch back. Prefer one well-formed batch over many single calls.
+- Call get_capabilities once per session (or with a query) for the operation catalog and
+  parameters. It also maps every photoshop-mcp tool to its CorelDRAW equivalent.
+- When the user says "this" or "the selected object", call get_selection.
+- On REVISION_CONFLICT, inspect_document again and retry with the new revision.
+- CorelDRAW is a vector editor: generative fill, background removal and pixel retouching are
+  not available here. Say so instead of improvising; an image prepared elsewhere can be
+  brought in with the image.place operation.
+"""
+
+mcp = FastMCP("coreldraw-live", instructions=SERVER_INSTRUCTIONS)
+
+
+_registered_names: set[str] = set()
 
 
 def _register_tool(function):
     """Register a callable across supported FastMCP 2.x/3.x APIs."""
+    # Compact tools register first; a legacy tool with the same name must not
+    # replace the session-safe one.
+    if function.__name__ in _registered_names:
+        return
+    _registered_names.add(function.__name__)
     # The decorator form is stable across FastMCP 2.x and 3.x and avoids the
     # version-dependent add_tool(Tool) vs add_tool(callable) signature.
     mcp.tool()(function)
@@ -46,18 +72,24 @@ def setup_logging(is_stdio: bool = False):
 
 
 def register_tools():
-    from tools import live
+    from tools import live, workflow
 
     # Compact is the production default: a small, session-safe tool surface is
-    # more reliable across models.  Set COREL_TOOL_PROFILE=legacy to expose the
-    # original 70+ low-level tools during migration.
+    # more reliable across models.  Edits go through apply_operations, whose
+    # operation catalog is served by get_capabilities.  Set
+    # COREL_TOOL_PROFILE=legacy to expose the original 70+ low-level tools
+    # during migration.
     compact_tools = [
         live.corel_status,
+        workflow.get_capabilities,
         live.list_open_documents,
         live.attach_active_document,
         live.attach_open_document,
+        workflow.open_document,
         live.create_new_document,
         live.inspect_document,
+        workflow.get_selection,
+        workflow.select_shapes,
         live.apply_operations,
         live.render_preview,
         live.undo_last_edit,
@@ -65,8 +97,19 @@ def register_tools():
         live.save_current_document,
         live.save_document_as,
         live.export_document,
+        workflow.export_pages,
+        workflow.export_tiles,
+        workflow.generate_from_csv,
+        workflow.list_fonts,
+        workflow.install_font,
+        workflow.list_macros,
+        workflow.run_macro,
+        workflow.close_document,
         live.detach_document,
     ]
+    # Arbitrary code execution is opt-in.
+    if workflow.scripts_enabled():
+        compact_tools.append(workflow.execute_script)
     for tool in compact_tools:
         _register_tool(tool)
 

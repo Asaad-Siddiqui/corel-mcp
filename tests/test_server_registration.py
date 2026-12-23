@@ -10,8 +10,9 @@ SERVER_FILE = SERVER_DIR / "server.py"
 
 
 class FakeFastMCP:
-    def __init__(self, name):
+    def __init__(self, name, instructions=None):
         self.name = name
+        self.instructions = instructions
         self.registered = []
 
     def tool(self):
@@ -36,7 +37,7 @@ class ServerRegistrationTests(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
-    def test_compact_profile_registers_fourteen_tools_via_decorator_api(self):
+    def test_compact_profile_registers_tools_via_decorator_api(self):
         previous_modules = {
             name: sys.modules.get(name)
             for name in ("fastmcp", "loguru", "dotenv")
@@ -65,7 +66,12 @@ class ServerRegistrationTests(unittest.TestCase):
             module = self.load_server("coreldraw_mcp_server_fake")
             module.register_tools()
             self.assertEqual(module.mcp.name, "coreldraw-live")
-            self.assertEqual(len(module.mcp.registered), 14)
+            names = [tool.__name__ for tool in module.mcp.registered]
+            self.assertEqual(len(names), 26)
+            self.assertEqual(len(set(names)), 26)
+            # Arbitrary script execution stays off unless COREL_ALLOW_SCRIPTS is set.
+            self.assertNotIn("execute_script", names)
+            self.assertIn("get_capabilities", module.mcp.instructions)
         finally:
             for name, previous in previous_modules.items():
                 if previous is None:

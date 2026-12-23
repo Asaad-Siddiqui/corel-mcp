@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from core.connection import get_connection
 from core.models import ToolResult
 from core.operations import apply_operations_raw, inspect_document_raw
 from core.sessions import session_manager
@@ -52,7 +53,8 @@ def corel_status() -> ToolResult:
     """Return CorelDRAW connection health and all currently open documents."""
     try:
         docs = session_manager.list_documents()
-        return ToolResult.ok("CorelDRAW is connected", connected=True, documents=docs)
+        version = get_connection().status.version
+        return ToolResult.ok("CorelDRAW is connected", connected=True, version=version, documents=docs)
     except Exception as exc:
         return _error(exc, "COREL_NOT_CONNECTED")
 
@@ -117,7 +119,20 @@ def apply_operations(
     label: str,
     operations: list[dict[str, Any]],
 ) -> ToolResult:
-    """Apply an atomic, single-undo batch to the attached live document; all geometry is page-top-left mm."""
+    """Apply an atomic, single-undo batch of edits to the attached document. Geometry is page-top-left mm.
+
+    Each item is {"op": "<group>.<verb>", ...params}; shapes are addressed by shape_id (id or unique name).
+    If any operation fails the whole batch is rolled back. Operation groups:
+    shape.* (create_rectangle/ellipse/line/polygon, move, move_by, resize, set_bounds, scale, rotate, flip, skew,
+    fit_to_page, align, distribute, order, duplicate, step_repeat, group, ungroup, boolean, set_opacity,
+    set_blend_mode, set_visible, set_locked, rename, delete, convert_to_curves, convert_to_bitmap, move_to_layer),
+    fill.* / outline.*, text.* (create_artistic, create_frame, set_content, set_style, set_ranges, replace,
+    fit_to_frame), image.place, bitmap.* (replace, resample, trace, convert_mode), effect.* (drop_shadow,
+    outer_glow, inner_shadow, contour, clear), transparency.gradient, adjust.* (brightness_contrast,
+    hue_saturation, color_balance, gamma, invert, desaturate), powerclip.*, layer.*, page.* and recipe.*
+    (sticker_outline, watermark, photo_grid).
+    Call get_capabilities for the exact parameters of every operation before using one for the first time.
+    """
     try:
         payload = session_manager.execute(
             session_id,
@@ -136,35 +151,44 @@ def apply_operations(
         return _error(exc)
 
 
-def undo_last_edit(session_id: str) -> ToolResult:
-    """Undo the latest CorelDRAW command group in the attached document."""
+def _history_steps(steps: int) -> int:
+    count = int(steps)
+    if count < 1 or count > 100:
+        raise ValueError("steps must be between 1 and 100")
+    return count
+
+
+def undo_last_edit(session_id: str, steps: int = 1) -> ToolResult:
+    """Undo the latest CorelDRAW command group(s) in the attached document; one apply_operations batch is one step."""
     try:
+        count = _history_steps(steps)
         session_manager.execute(
             session_id,
-            lambda doc: doc.Undo(),
+            lambda doc: doc.Undo(count),
             mutation=False,
             refresh_fingerprint=True,
         )
         # Undo is itself an external revision change from the agent's perspective.
         session = session_manager.get(session_id)
         session.revision += 1
-        return ToolResult.ok("Undid the last CorelDRAW edit", revision=session.revision, session=session.public())
+        return ToolResult.ok(f"Undid {count} CorelDRAW edit(s)", revision=session.revision, session=session.public())
     except Exception as exc:
         return _error(exc, "UNDO_FAILED")
 
 
-def redo_last_edit(session_id: str) -> ToolResult:
-    """Redo the latest undone CorelDRAW command group in the attached document."""
+def redo_last_edit(session_id: str, steps: int = 1) -> ToolResult:
+    """Redo the latest undone CorelDRAW command group(s) in the attached document."""
     try:
+        count = _history_steps(steps)
         session_manager.execute(
             session_id,
-            lambda doc: doc.Redo(),
+            lambda doc: doc.Redo(count),
             mutation=False,
             refresh_fingerprint=True,
         )
         session = session_manager.get(session_id)
         session.revision += 1
-        return ToolResult.ok("Redid the last CorelDRAW edit", revision=session.revision, session=session.public())
+        return ToolResult.ok(f"Redid {count} CorelDRAW edit(s)", revision=session.revision, session=session.public())
     except Exception as exc:
         return _error(exc, "REDO_FAILED")
 
