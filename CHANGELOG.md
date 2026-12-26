@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — Photoshop MCP parity
+
+### Added
+
+- 86 operations for `apply_operations` (was 13): shape creation, transforms, alignment, ordering, grouping,
+  boolean operations, fills, gradients, outlines, opacity and blend modes, drop shadow, glow, inner shadow, contour,
+  gradient transparency, bitmap adjustments, resample, trace, image placement and replacement, PowerClip, text ranges
+  and replace, layers, pages, and the `sticker_outline`, `watermark` and `photo_grid` recipes.
+- Tools: `get_capabilities`, `open_document`, `close_document`, `get_selection`, `select_shapes`, `export_pages`,
+  `export_tiles`, `generate_from_csv`, `list_fonts`, `install_font`, `list_macros`, `run_macro`, and the opt-in
+  `execute_script` (`COREL_ALLOW_SCRIPTS=1`).
+- A map from all 128 photoshop-mcp tools to their CorelDRAW equivalent, including the ones that are not possible.
+- `undo_last_edit` and `redo_last_edit` accept `steps`; `inspect_document` returns `layers` and `page_list`.
+- Server instructions describing the workflow to MCP clients.
+
+### Fixed
+
+- Positions were read and written with reference point 1 (top right) instead of 5 (bottom left).
+- Text shapes were detected as type 3 (curve) instead of 6 (text), and shape type names were wrong.
+- The modified flag read `Document.Modified`, which does not exist; it now reads `Document.Dirty`.
+- A legacy tool can no longer replace a compact tool of the same name.
+
+### Not verified
+
+- The new COM calls were checked against the CorelDRAW 2026 type library and unit-tested with fakes. They have not
+  been run against a live CorelDRAW; run `docs/MANUAL_TEST_PLAN.md` before production use.
+
 ## 0.2.2 — Release hygiene and export timeout
 
 ### Fixed

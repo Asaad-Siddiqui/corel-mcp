@@ -17,7 +17,8 @@ Control the exact document already open in CorelDRAW through the Model Context P
 - Keeps hidden and non-printable layers unchanged during preview and export.
 - Lazily reconnects when CorelDRAW starts after the MCP server.
 - Separates live edit, create, save, Save As, preview, and export.
-- Exposes a compact 14-tool MCP catalog instead of 70+ overlapping tools.
+- Exposes a compact 26-tool MCP catalog instead of 70+ overlapping tools.
+- Edits through 86 batchable operations: shapes, text, images, effects, layers and pages.
 - Fixes nested COM-thread deadlocks and double Y-coordinate conversion.
 
 See [the phased implementation document](docs/PHASED_IMPLEMENTATION.md) for completed and planned phases.
@@ -94,6 +95,9 @@ A desktop ChatGPT app should be treated as compatible only if its installed vers
 7. `save_current_document` only when explicitly requested
 8. `detach_document`
 
+Call `get_capabilities` once to learn the operations. `open_document` and `create_new_document` are the tools that
+open or create a document.
+
 `attach_active_document` never creates or opens a document. `save_current_document` never invents another filename.
 
 ## Coordinate contract
@@ -143,20 +147,59 @@ All public geometry is expressed as:
 }
 ```
 
-Supported operation names in 0.2.2:
+## Operations
 
-- `text.set_content`
-- `text.set_style`
-- `text.create_frame`
-- `shape.set_bounds`
-- `shape.move`
-- `shape.resize`
-- `shape.create_rectangle`
-- `shape.rotate`
-- `shape.rename`
-- `shape.delete`
-- `fill.set_cmyk`
-- `fill.set_rgb`
+`apply_operations` accepts 86 operations. `get_capabilities` returns every one with its
+parameters, so a client never has to guess; pass a query such as `"text"` or `"shadow"` to filter.
+
+| Group | Operations |
+| --- | --- |
+| `adjust.*` | `brightness_contrast`, `color_balance`, `desaturate`, `gamma`, `hue_saturation`, `invert`, `posterize` |
+| `bitmap.*` | `apply_effect`, `convert_mode`, `replace`, `resample`, `trace` |
+| `effect.*` | `clear`, `contour`, `drop_shadow`, `inner_shadow`, `outer_glow` |
+| `fill.*` | `gradient`, `none`, `set`, `set_cmyk`, `set_rgb` |
+| `image.*` | `place` |
+| `layer.*` | `activate`, `create`, `delete`, `rename`, `reorder`, `set` |
+| `outline.*` | `none`, `set` |
+| `page.*` | `activate`, `append`, `crop`, `delete`, `rename`, `reorder`, `set_background`, `set_size` |
+| `powerclip.*` | `extract`, `place` |
+| `recipe.*` | `photo_grid`, `sticker_outline`, `watermark` |
+| `shape.*` | `align`, `boolean`, `convert_to_bitmap`, `convert_to_curves`, `convert_to_symbol`, `create_ellipse`, `create_line`, `create_polygon`, `create_rectangle`, `delete`, `distribute`, `duplicate`, `fit_to_page`, `flip`, `group`, `move`, `move_by`, `move_to_layer`, `order`, `rename`, `resize`, `rotate`, `scale`, `set_blend_mode`, `set_bounds`, `set_locked`, `set_opacity`, `set_visible`, `skew`, `step_repeat`, `ungroup` |
+| `text.*` | `change_case`, `convert`, `create_artistic`, `create_frame`, `fit_to_frame`, `fit_to_path`, `replace`, `set_content`, `set_ranges`, `set_style` |
+| `transparency.*` | `gradient` |
+
+Colours are `"#RRGGBB"`, a colour name, `[r, g, b]` (0-255) or `[c, m, y, k]` (0-100). Shapes are addressed by
+`shape_id`, which is the id from `inspect_document` or a unique shape name.
+
+## Other tools
+
+| Tool | Purpose |
+| --- | --- |
+| `get_capabilities` | Operation catalog with parameters, plus the Photoshop tool map |
+| `open_document` / `close_document` | Open a CDR or an image; close with unsaved-change protection |
+| `get_selection` / `select_shapes` | Read or change what is selected in CorelDRAW |
+| `export_pages` | One png, jpeg or pdf per page |
+| `export_tiles` | Slice the page into a grid of images (carousels) |
+| `generate_from_csv` | Data merge: one export per CSV row from `{{Column}}` placeholders |
+| `list_fonts` / `install_font` | Font list; per-user font install without administrator rights |
+| `list_macros` / `run_macro` | Installed VBA macros |
+| `execute_script` | Python against the document's COM objects. Registered only when `COREL_ALLOW_SCRIPTS=1` |
+
+## Photoshop MCP parity
+
+The server maps all 128 tools of [photoshop-mcp](https://github.com/alisaitteke/photoshop-mcp) to CorelDRAW:
+72 have a full equivalent, 32 a partial one and 24 are not possible. `get_capabilities` returns the map; query it with a
+Photoshop tool name such as `photoshop_place_image`. A Photoshop layer corresponds to a CorelDRAW shape, an artboard
+to a page and a layer or clipping mask to a PowerClip.
+
+Not available, because CorelDRAW's automation API has no equivalent:
+
+- Generative and AI imaging: generative fill, expand, remove and upscale, text-to-image, select subject, background
+  and sky removal, neural filters.
+- Pixel retouching: content-aware fill, dodge and burn, frequency separation, image stacking.
+- Curves, LUT and gradient-map adjustments; automatic levels and contrast.
+- Named blur, sharpen and noise filters. `bitmap.apply_effect` runs an effect from a command string recorded with
+  CorelDRAW's macro recorder.
 
 ## Tool profiles
 
@@ -202,6 +245,8 @@ The project retains a reconstruction foundation, but a flattened image cannot gu
 - Do not expose CorelDRAW COM automation directly to the public internet.
 - Require explicit confirmation before overwrite, destructive edits, or remote execution.
 - Set `COREL_OUTPUT_ROOT` to restrict Save As, preview, and export destinations to one approved directory.
+- `execute_script` runs arbitrary Python and is off unless `COREL_ALLOW_SCRIPTS=1`. `run_macro` runs installed VBA
+  macros, which can change any open document.
 - Preview/export defaults to `overwrite=false` and rejects an existing destination.
 
 ## License

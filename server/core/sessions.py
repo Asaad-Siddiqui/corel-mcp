@@ -52,6 +52,17 @@ def _full_path(doc: Any) -> str:
     return os.path.normcase(os.path.abspath(os.path.join(folder, name))) if folder else ""
 
 
+def _is_modified(doc: Any) -> bool:
+    # VGCore exposes the unsaved-changes flag as Document.Dirty.
+    return bool(_safe_attr(doc, "Dirty", _safe_attr(doc, "Modified", False)))
+
+
+# Formats CorelDRAW opens as a document of their own; anything else is placed
+# on a new page sized to the imported artwork.
+_NATIVE_DOCUMENT_SUFFIXES = {".cdr", ".cdt", ".cdx", ".cmx", ".ai", ".eps", ".pdf", ".svg", ".svgz", ".dxf", ".dwg"}
+_CDR_ALIGN_CENTER_BOTH = 15  # cdrAlignHCenter | cdrAlignVCenter
+
+
 def _document_fingerprint(doc: Any) -> str:
     """Cheap content fingerprint used to detect edits made outside MCP."""
     old_unit = _safe_attr(doc, "Unit", None)
@@ -156,7 +167,7 @@ class SessionManager:
                             or (active_path and _full_path(doc) == active_path)
                             or (not active_path and active_name and str(_safe_attr(doc, "Name", "")) == active_name)
                         ),
-                        "modified": bool(_safe_attr(doc, "Modified", False)),
+                        "modified": _is_modified(doc),
                         "pages": int(doc.Pages.Count),
                         "current_page": int(page.Index),
                         "width_mm": round(float(page.SizeWidth), 3),
@@ -255,6 +266,68 @@ class SessionManager:
         if not result["success"]:
             raise RuntimeError(result.get("error") or "Unable to create document")
         return self._register(result["result"], "create_new")
+
+    def open_file(self, path: str) -> DocumentSession:
+        """Open a file as a document and attach to it.
+
+        CorelDRAW-native and vector formats open directly.  Images are placed
+        on a new document whose page is sized to the image.
+        """
+        self._ensure_connected()
+        if not os.path.isabs(path):
+            raise ValueError("path must be absolute")
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"File not found: {path}")
+        native = os.path.splitext(path)[1].lower() in _NATIVE_DOCUMENT_SUFFIXES
+        conn = get_connection()
+
+        def _open() -> None:
+            if native:
+                conn.app.OpenDocument(path).Activate()
+                return
+            doc = conn.app.CreateDocument()
+            doc.Unit = _CDR_MILLIMETER
+            doc.ActiveLayer.Import(path)
+            placed = doc.SelectionRange
+            count = int(placed.Count)
+            if count == 0:
+                doc.Dirty = False
+                doc.Close()
+                raise RuntimeError(f"CorelDRAW could not import: {path}")
+            shape = placed.Item(1) if count == 1 else placed.Group()
+            doc.ActivePage.SetSize(float(shape.SizeWidth), float(shape.SizeHeight))
+            shape.AlignToPageCenter(_CDR_ALIGN_CENTER_BOTH)
+            doc.ClearSelection()
+
+        result = conn.safe_call(_open, timeout=180.0, idempotent=False)
+        if not result["success"]:
+            raise RuntimeError(result.get("error") or "Unable to open the file")
+        return self.attach_active("edit_file" if native else "create_new")
+
+    def close(self, session_id: str, discard_changes: bool = False) -> dict[str, Any]:
+        """Close the session document.  Unsaved work is only dropped on request."""
+        session = self.get(session_id)
+        conn = get_connection()
+
+        def _close() -> dict[str, Any]:
+            doc = self._resolve_document(session)
+            modified = _is_modified(doc)
+            if modified and not discard_changes:
+                raise RuntimeError(
+                    "DOCUMENT_HAS_UNSAVED_CHANGES: save the document first, or pass "
+                    "discard_changes=true to close it and lose the unsaved work."
+                )
+            if modified:
+                # Prevents CorelDRAW's modal "save changes?" prompt from blocking COM.
+                doc.Dirty = False
+            doc.Close()
+            return {"document_name": session.document_name, "discarded_changes": modified}
+
+        result = conn.safe_call(_close, timeout=60.0, idempotent=False)
+        if not result["success"]:
+            raise RuntimeError(result.get("error") or "Unable to close the document")
+        self.detach(session_id)
+        return result["result"]
 
     def get(self, session_id: str) -> DocumentSession:
         with self._lock:
