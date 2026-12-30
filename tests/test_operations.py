@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 import sys
 import unittest
 from pathlib import Path

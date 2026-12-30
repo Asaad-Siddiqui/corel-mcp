@@ -1,6 +1,11 @@
 # Changelog
 
+See [GitHub Releases](https://github.com/Asaad-Siddiqui/corel-mcp/releases) for the notes and Windows ZIP of each successful main-branch build.
+
 ## Windows 1.0 preview 3 and Python 0.2.3 — 2026-12-30
+
+- Added automatic GitHub preview releases with a verified portable ZIP, SHA-256 checksum, update notes and installation steps. Windows properties, the desktop window and MCP now share one build version.
+- Credited Asaad-Siddiqui as creator and maintainer. Restored the official Apache 2.0 text for Corel MCP and preserved the earlier Python terms and notice.
 
 - Read font families directly from CorelDRAW in batches. Choose an exact family for new or existing text, guard the entire story and verify the applied face. Windows previews remain available separately.
 - Added desktop inspection for rectangle-based grids, document units, shape names and connection details. Expanded the embedded guidance on typography, overflow, borders and instance selection.

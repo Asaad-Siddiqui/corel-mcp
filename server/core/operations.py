@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 """Validated operation engine for live CorelDRAW edits."""
 
 from __future__ import annotations

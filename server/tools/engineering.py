@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 """工程图工具 — 标题栏填充、工程图框架组装"""
 
 import os

@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 """Live CorelDRAW document sessions and command-group execution.
 
 A session binds AI operations to one verified document instead of repeatedly

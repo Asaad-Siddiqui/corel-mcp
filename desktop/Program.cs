@@ -12,10 +12,9 @@ using System.Threading;
 using System.Windows;
 
 [assembly: AssemblyTitle("Corel MCP")]
-[assembly: AssemblyCopyright("Copyright 2026 Asaad Siddiqui and Corel MCP contributors")]
+[assembly: AssemblyCopyright("Copyright 2026 Asaad-Siddiqui")]
+[assembly: AssemblyCompany("Asaad-Siddiqui")]
 [assembly: AssemblyProduct("Corel MCP")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0-preview.3")]
 
 namespace CorelMcp
 {
@@ -24,6 +23,8 @@ namespace CorelMcp
         static readonly Encoding Utf8=new UTF8Encoding(false);
         static readonly SecurityIdentifier Owner=WindowsIdentity.GetCurrent().User;
         static readonly string Key="CorelMcp.3."+Owner.Value+"."+Process.GetCurrentProcess().SessionId;
+        public static readonly string Version=Assembly.GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
         public static readonly string Exe=Assembly.GetExecutingAssembly().Location;
 
         static void Serve(Stream input,Stream output,Func<string,string> reply,bool relay=false)

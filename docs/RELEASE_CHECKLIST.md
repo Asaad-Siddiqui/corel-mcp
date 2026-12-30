@@ -1,26 +1,43 @@
-# Release checklist
+# Publishing Corel MCP for Windows
 
-## Prepare
+A GitHub Release gives users a public download, a version and notes about what changed. An Actions artifact is an intermediate file kept for a limited time. Send users to [Releases](https://github.com/Asaad-Siddiqui/corel-mcp/releases) to get the app without an Actions login.
 
-- [ ] Review the staged changes and confirm no private paths, customer designs, downloaded fonts, machine settings, credentials, logs, bytecode or vendor assemblies are included.
-- [ ] Update the desktop version in `desktop/Program.cs`, `desktop/Protocol.cs` and `desktop/Desk.xaml`. Update the Python version in `pyproject.toml` when applicable. Update README and CHANGELOG. Increment the pipe identifier if incompatible hosts must be isolated.
-- [ ] Confirm LICENSE and NOTICE are present. Preserve upstream credit. Check the [contribution rules](../CONTRIBUTING.md).
+## Normal update
 
-## Verify
+1. Finish the change and test it on a disposable file if it touches CorelDRAW. Use a short commit title describing the improvement. For a technical commit, add an optional line in the commit body giving the user-facing summary.
 
-- [ ] Run `.\build.ps1 -Test` on Windows with .NET Framework 4.8 and `.\tests\desktop.ps1 -Exe .\dist\CorelMcp.exe -ThroughDesktop` using a clean host.
-- [ ] Run the Python unit suite and lint checks. Check all changed guides and links. Verify the embedded skill matches the files on disk.
-- [ ] Perform [live desktop checks](desktop-checks.md) and the [Python test plan](MANUAL_TEST_PLAN.md) on the builds being claimed. Record any untested versions and operations. Check connection, font choice, original units, dirty state, overflow, page position, failed and successful Save As, reopening and non-overwrite.
+   ```text
+   Normalize Windows short paths in document sessions
 
-## Package
+   Release-note: Keep the correct drawing attached when Windows shortens its folder name.
+   ```
 
-Use a fresh absolute path. The packaging script checks the allowlist and the built guide and notices. The source helper includes tracked source only.
+2. Review the diff for private artwork, secrets and machine-specific configuration. Merge the change into `main` when it is ready to ship. Work in a branch for changes that should stay unpublished.
+3. Open [Windows checks](https://github.com/Asaad-Siddiqui/corel-mcp/actions/workflows/windows.yml). When the Windows tests and packaging succeed, **Publish Windows preview** creates the public pre-release. Pull requests and manual check runs do not publish. A single push with several commits creates one release.
+4. Open the release link in the run summary. Check the notes, download the Windows ZIP and extract it to a clean folder. Verify the hash, version, startup and copied client configuration. The two GitHub source archives are for developers.
+
+No manual tag, version bump, personal access token or asset upload is needed. Each release uses the workflow run number, for example `v1.0.0-preview.12`. Numbers can skip because pull requests, manual checks and failed runs consume numbers. The same version appears in Windows properties, the application, MCP initialization, the tag and the ZIP filename.
+
+## What runs automatically
+
+- The Windows job uses read access. It runs Python, publishing and desktop tests, builds the portable ZIP from the allowlist, extracts that ZIP and retests the executable.
+- The first release summarizes the app. Subsequent notes use up to 20 distinct summaries from non-merge commits since the previous preview and link to the full changes. Use informative squash commit titles after a pull request.
+- Only the publishing job on this repository's `main` pushes receives `contents: write`. It uses the built-in GitHub token and verifies the archive against the build job's SHA-256 before publishing.
+- The tested ZIP and its `.sha256` file go into a draft first. Publication follows both successful uploads. Published files stay unchanged on a rerun.
+
+## If something fails
+
+Open the failed step under **Actions**. A failed test leaves the previous release available. Fix the cause and push the correction. For a temporary upload failure, select **Re-run failed jobs** so the publisher reuses the tested ZIP. If a draft contains an unexpected file or an existing tag points elsewhere, inspect it before proceeding. Never move a published tag or replace a published download. Send fixes in a new preview.
+
+## Local verification
+
+Use a fresh output location with Windows PowerShell or PowerShell 7 and .NET Framework 4.8. These commands build and check a sample preview locally. They make no GitHub changes.
 
 ```powershell
-.\scripts\package.ps1 -Destination "$PWD\build-preview.zip"
-Get-FileHash -LiteralPath .\build-preview.zip -Algorithm SHA256
-python scripts\build_release.py --output-dir dist
+.\build.ps1 -Test -Output build -PreviewNumber 12
+.\scripts\package.ps1 -BuildDir build -Destination "$PWD\build\Corel-MCP-Windows-1.0.0-preview.12.zip"
+python scripts\prepare_release.py build\Corel-MCP-Windows-1.0.0-preview.12.zip 1.0.0-preview.12
+node --test tests/publish.test.cjs
 ```
 
-- [ ] Extract the portable archive to a fresh folder, check the license files, launch the executable and verify the copied config, embedded guide and protocol. The public Actions artifact contains the portable files packaged by GitHub.
-- [ ] Publish a GitHub pre-release only when authorized. Tag the tested commit, attach the verified ZIP, include its SHA-256, tested versions, unsigned status, upgrade steps and known limitations. Check the public download with a fresh extraction. Never upload an entire working directory.
+Omit `-PreviewNumber` for a development build. The desktop base version lives in `build.ps1`. Python has its own version in `pyproject.toml`. Keep README, CHANGELOG, compatibility notes, LICENSE and NOTICE accurate. Use [live desktop checks](desktop-checks.md) and the [Python test plan](MANUAL_TEST_PLAN.md) before claiming support for a new CorelDRAW version. The hosted runner does not have CorelDRAW installed.

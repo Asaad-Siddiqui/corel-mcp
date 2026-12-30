@@ -15,9 +15,13 @@ jobs:
     defaults:
       run:
         shell: pwsh
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      checksum: ${{ steps.package.outputs.checksum }}
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -25,20 +29,62 @@ jobs:
       - name: Verify Python compatibility server
         run: |
           python -m pip install -r requirements.txt ruff
-          python -m ruff check server tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m ruff check server scripts tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -v
+      - name: Test release publishing without credentials
+        run: node --test tests/publish.test.cjs
       - name: Build Windows host and test the direct protocol
-        run: .\build.ps1 -Test
-      - name: Check the portable archive
+        run: .\build.ps1 -Test -PreviewNumber $env:GITHUB_RUN_NUMBER
+      - name: Verify the ZIP and prepare release notes
+        id: package
         run: |
-          .\scripts\package.ps1 -Destination "$PWD\portable.zip"
-          Expand-Archive -LiteralPath .\portable.zip -DestinationPath .\build\portable
+          $version = (Get-Item .\dist\CorelMcp.exe).VersionInfo.ProductVersion
+          if (!$version.EndsWith("-preview.$env:GITHUB_RUN_NUMBER")) { throw 'Unexpected build version' }
+          $out = New-Item -ItemType Directory -Path .\build\release -Force
+          $zip = Join-Path $out.FullName "Corel-MCP-Windows-$version.zip"
+          .\scripts\package.ps1 -Destination $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath .\build\portable
           .\tests\desktop.ps1 -Exe .\build\portable\CorelMcp.exe
-      - name: Share the portable app
+          python scripts/prepare_release.py $zip $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "checksum=$((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+      - name: Pass the tested ZIP to the publisher
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: Corel-MCP-Windows
-          path: build/portable/
+          name: tested-windows
+          path: build/release/
           if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    name: Publish Windows preview
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Asaad-Siddiqui/corel-mcp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows
+          path: release
+      - name: Publish the tested archive and checksum
+        uses: actions/github-script@v8
+        env:
+          VERSION: ${{ needs.windows.outputs.version }}
+          CHECKSUM: ${{ needs.windows.outputs.checksum }}
+        with:
+          script: |
+            const publish = require('./scripts/publish.cjs')
+            const url = await publish(github, context, process.env.VERSION, process.env.CHECKSUM)
+            await core.summary.addLink('Open the Windows release', url).write()

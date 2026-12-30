@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 """数据合并工具 — Excel 数据读取、批量数据合并、条码/QR 码生成"""
 
 import os

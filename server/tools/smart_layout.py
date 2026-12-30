@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 """智能排版与多 Agent 协作工具 — 包含 Top-Left 坐标自动转换、美学设计系统与通用图像重建
 
 解决传统生成中元素颠倒 (Upside-down)、文字重叠、字号失调等问题，

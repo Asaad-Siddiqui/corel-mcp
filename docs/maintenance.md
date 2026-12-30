@@ -17,7 +17,7 @@
 
 ## Ship a preview
 
-Follow the [release checklist](RELEASE_CHECKLIST.md). Prefer a tagged GitHub release with the portable ZIP and published SHA-256 so people can download without an Actions login. Label unsigned builds and pre-releases clearly. Never silently replace the files of an existing release. A bad release can be marked obsolete and corrected with a new version. Revert faulty commits with normal Git history.
+Each successful push to `main` publishes one Windows preview after the tests pass. Use a branch while developing and merge when ready to ship. Write a clear commit title or add a `Release-note:` line in the commit body. The [automatic release guide](RELEASE_CHECKLIST.md) explains version numbers, generated notes, checksums and recovery. Confirm the public download under [Releases](https://github.com/Asaad-Siddiqui/corel-mcp/releases). Fix a bad release with a new commit and preview.
 
 ## License stewardship
 

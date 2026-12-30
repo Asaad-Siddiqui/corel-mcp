@@ -2,11 +2,13 @@
 
 Control CorelDRAW from an AI client that supports local MCP tools. Create editable text and vector artwork, revise an existing CDR, build multiple pages, and inspect a Corel-rendered proof before saving.
 
-**Windows 1.0 preview 3** · **Python compatibility server 0.2.3** · [中文说明](README-CN.md)
+**[Download the Windows app](https://github.com/Asaad-Siddiqui/corel-mcp/releases)** · [What's new](CHANGELOG.md) · [中文说明](README-CN.md)
+
+Created and maintained by [Asaad-Siddiqui](https://github.com/Asaad-Siddiqui).
 
 ## Start here
 
-1. Get the **Windows portable ZIP** from a published [release](https://github.com/Asaad-Siddiqui/corel-mcp/releases) when available. For a development build, open the latest successful **Windows checks** run on [Actions](https://github.com/Asaad-Siddiqui/corel-mcp/actions/workflows/windows.yml) for `main` and download **Corel-MCP-Windows** under **Artifacts**. GitHub may require sign-in. The green **Code → Download ZIP** button gives you the source.
+1. Open [Releases](https://github.com/Asaad-Siddiqui/corel-mcp/releases) and choose **Download Corel MCP for Windows** in the newest preview. Under **Assets**, the file you want starts with `Corel-MCP-Windows-` and ends with `.zip`. No GitHub sign-in is needed. GitHub's **Source code** archives are for developers.
 2. Extract the whole folder to a location you will keep. Open `CorelMcp.exe`. The preview is unsigned. Use only a build you trust.
 3. Start CorelDRAW and check the connected version. In Corel MCP choose your AI client, click **Copy config**, merge that entry into the client's MCP settings and reconnect once.
 4. Ask your agent to check the connection and list the open drawings. Verify the intended drawing before allowing edits. The desktop app includes the design skill.
@@ -56,6 +58,8 @@ The build uses the .NET Framework compiler on Windows. If the executable is alre
 
 [Changes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Maintainer guide](docs/maintenance.md) · [Report a bug](https://github.com/Asaad-Siddiqui/corel-mcp/issues/new/choose)
 
-## License
+## License and credits
 
-Apache License 2.0. Keep [LICENSE](LICENSE) and [NOTICE](NOTICE) with redistributions. The original attribution is preserved. The Windows host and subsequent changes are credited separately. CorelDRAW belongs to its respective owner. This project is independent and includes no Corel software, fonts or customer artwork.
+Copyright © 2026 [Asaad-Siddiqui](https://github.com/Asaad-Siddiqui). Corel MCP for Windows is distributed under the [Apache License 2.0](LICENSE). Keep the license and [NOTICE](NOTICE) with redistributions. The repository retains the [earlier Python license text](server/ORIGINAL-LICENSE.txt) alongside the compatibility code.
+
+CorelDRAW belongs to its respective owner. This project is independent and includes no Corel software, fonts or customer artwork.

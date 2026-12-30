@@ -35,6 +35,7 @@ namespace CorelMcp
             TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
             using (var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Desk.xaml"))
                 Content=root=(Grid)XamlReader.Load(stream);
+            Part<TextBlock>("BuildVersion").Text=Program.Version.Replace(".0-preview."," preview ");
             versions=Part<ComboBox>("Version"); client=Part<ComboBox>("Client");
             open=Part<Button>("Open"); build=Part<Button>("Build"); pause=Part<Button>("Pause"); refresh=Part<Button>("Refresh");
             connection=Part<TextBlock>("Connection"); log=Part<TextBlock>("Log");

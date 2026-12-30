@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 """印前质检工具 — 尺寸校验、文字溢出、缺失字体、色彩报告"""
 
 from core.connection import get_connection

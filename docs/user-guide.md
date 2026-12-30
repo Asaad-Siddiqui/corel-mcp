@@ -1,5 +1,7 @@
 # Using Corel MCP on Windows
 
+Created and maintained by [Asaad-Siddiqui](https://github.com/Asaad-Siddiqui) · [Downloads and updates](https://github.com/Asaad-Siddiqui/corel-mcp/releases)
+
 ## First connection
 
 1. Extract the portable package to a normal folder. Keep all its files together. Moving it later changes the command your AI client will use.
@@ -24,6 +26,12 @@ You can also open **Build from file** and choose `example.corel.json` in the por
 4. Check copy, punctuation, line breaks, accents, script shaping and clipping. Text previously converted to curves has no font to switch. Rebuilding it creates new editable type.
 
 Downloads and installation need separate permission. The app does not install fonts, change the default font or control licensing dialogs.
+
+## Update the app
+
+1. Visit [Releases](https://github.com/Asaad-Siddiqui/corel-mcp/releases) and read **What's new** in the newest preview. Download the Windows ZIP. The checksum file is optional.
+2. Save your drawings, finish pending batches, disconnect the AI client and close Corel MCP. Extract the new package into a fresh folder.
+3. Open the new app and update the existing client's command path using **Copy config**. Reconnect, check the displayed version and confirm the expected drawing before making changes. Keep your old folder until the new build works.
 
 ## Protect originals
 

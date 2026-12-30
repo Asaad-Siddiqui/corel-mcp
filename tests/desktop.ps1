@@ -36,6 +36,9 @@ $temp=[IO.Path]::Combine([IO.Path]::GetTempPath(),[Guid]::NewGuid().ToString('N'
 try {
     $hello=Request-CorelTest 'initialize' @{protocolVersion='2025-11-25';clientInfo=@{name='tests';version='1'};capabilities=@{}}
     Assert-CorelTest ($hello.result.serverInfo.name -eq 'corel-mcp') 'handshake'
+    $metadata=[Diagnostics.FileVersionInfo]::GetVersionInfo($start.FileName)
+    Assert-CorelTest ($hello.result.serverInfo.version -ceq $metadata.ProductVersion) 'MCP and executable versions match'
+    Assert-CorelTest ($metadata.LegalCopyright -match 'Asaad-Siddiqui') 'Windows copyright credit'
     $process.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
     $all=(Request-CorelTest 'tools/list' @{}).result.tools
     Assert-CorelTest ($all.Count -eq 30) 'tool count'

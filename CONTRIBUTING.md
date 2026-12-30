@@ -33,6 +33,10 @@ py -3.12 -m venv .venv
 
 The unit suite uses test doubles. Run the [Python manual checks](docs/MANUAL_TEST_PLAN.md) when making COM changes. Use only the owning STA thread for live COM calls. Keep protocol stdout free of logs and banners.
 
+## Describe the update
+
+A successful push to the main branch publishes a new Windows preview. Use a commit or squash title that tells a user what changed. A `Release-note:` line in the commit body overrides the title. Keep private names and paths out of both. See [automatic releases](docs/RELEASE_CHECKLIST.md) for the local packaging and publishing tests.
+
 ## Conduct and licensing
 
 Be respectful, give actionable feedback and leave room for first-time contributors. Explain technical decisions without personal criticism. Report harassment through GitHub's reporting tools.

@@ -91,7 +91,7 @@ namespace CorelMcp
                         string v=args.Str("protocolVersion");
                         if (!new[]{"2024-11-05","2025-03-26","2025-06-18","2025-11-25"}.Contains(v)) v="2025-11-25";
                         result=new {protocolVersion=v,capabilities=new {tools=new {listChanged=false},resources=new {listChanged=false,subscribe=false},prompts=new {listChanged=false}},
-                            serverInfo=new {name="corel-mcp",version="1.0.0-preview.3"},
+                            serverInfo=new {name="corel-mcp",version=Program.Version},
                             instructions=Guide.Instructions+"\n\n"+Guide.Read("overview")};
                         initialized=true;
                         break;

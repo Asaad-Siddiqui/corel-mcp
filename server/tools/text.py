@@ -1,4 +1,4 @@
-# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+# Modified in 2026 by Asaad-Siddiqui. See NOTICE.
 """Text tools: content, styling, overflow checks, and text-frame creation."""
 
 from core.connection import get_connection

@@ -55,7 +55,7 @@
    </Canvas>
   </Border>
   <TextBlock Text="Corel MCP" FontSize="21" FontWeight="SemiBold" Margin="12,0" VerticalAlignment="Center"/>
-  <TextBlock Text="1.0 preview 3" VerticalAlignment="Center" Style="{StaticResource sub}"/>
+  <TextBlock x:Name="BuildVersion" ToolTip="Created and maintained by Asaad-Siddiqui" VerticalAlignment="Center" Style="{StaticResource sub}"/>
   <Button x:Name="Pause" DockPanel.Dock="Right">Pause server</Button>
   <Button x:Name="Guide" HorizontalAlignment="Right" Margin="0,0,9,0">Design guide</Button>
  </DockPanel>
