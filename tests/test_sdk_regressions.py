@@ -94,6 +94,22 @@ class SDKTests(unittest.TestCase):
         app = SimpleNamespace(FontList=SimpleNamespace(Count=3, Item=names.__getitem__))
         self.assertEqual(font_families(app), ["Arial", "Georgia"])
 
+    def test_short_and_long_paths_share_one_document_identity(self):
+        doc = Document()
+        doc.Unit = 3
+        doc.Activate = Mock()
+        doc.FilePath = str(Path.cwd() / "SHORT~1")
+        long_path = str(Path.cwd() / "Short folder" / doc.FileName)
+        conn = DocumentConnection(doc)
+        manager = sessions.SessionManager()
+        with patch.object(sessions, "get_connection", return_value=conn), patch.object(
+            sessions.os.path, "realpath", side_effect=lambda path: path.replace("SHORT~1", "Short folder")
+        ):
+            session = manager.attach_by_name(long_path)
+            self.assertEqual(session.file_path, os.path.normcase(long_path))
+            doc.FilePath = str(Path.cwd() / "Short folder")
+            self.assertIs(manager._resolve_document(session), doc)
+
     def test_same_name_cannot_redirect_closed_document(self):
         doc = Document()
         doc.Unit = 3

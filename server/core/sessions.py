@@ -48,10 +48,16 @@ def _safe_attr(obj: Any, name: str, default: Any = "") -> Any:
         return default
 
 
+def _canonical_path(path: str) -> str:
+    # Windows may expose the same directory under a DOS 8.3 alias and a long
+    # path (e.g. a short TEMP value). Compare document identities consistently.
+    return os.path.normcase(os.path.realpath(os.path.abspath(path)))
+
+
 def _full_path(doc: Any) -> str:
     folder = str(_safe_attr(doc, "FilePath", "") or "")
     name = str(_safe_attr(doc, "FileName", "") or _safe_attr(doc, "Name", "") or "Untitled")
-    return os.path.normcase(os.path.abspath(os.path.join(folder, name))) if folder else ""
+    return _canonical_path(os.path.join(folder, name)) if folder else ""
 
 
 def _document_fingerprint(doc: Any) -> str:
@@ -208,7 +214,7 @@ class SessionManager:
     def attach_by_name(self, name_or_path: str, mode: SessionMode = "edit_file") -> DocumentSession:
         self.ensure_connected()
         target_name = os.path.normcase(os.path.basename(name_or_path))
-        target_path = os.path.normcase(os.path.abspath(name_or_path)) if os.path.isabs(name_or_path) else ""
+        target_path = _canonical_path(name_or_path) if os.path.isabs(name_or_path) else ""
         conn = get_connection()
 
         def _attach() -> dict[str, Any]:
