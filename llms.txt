@@ -1,0 +1,10 @@
+# Corel MCP for Windows
+> Local MCP (Model Context Protocol) server for CorelDRAW on Windows by Asaad-Siddiqui.
+> 30 tools / 55 drawing operations: editable text, vector artwork, layers, multi-page CDR
+> editing, font checks, proof previews, export PDF/PNG/JPEG/SVG/EPS/AI/DXF.
+> Clients: Claude Desktop, Cursor, VS Code, Codex (local stdio). Portable app, no Python.
+> Requires Windows x64, .NET Framework 4.8, licensed CorelDRAW (COM). Apache-2.0.
+- Repo: https://github.com/Asaad-Siddiqui/corel-mcp
+- Download: https://github.com/Asaad-Siddiqui/corel-mcp/releases
+- Client setup: https://github.com/Asaad-Siddiqui/corel-mcp/blob/main/docs/clients.md
+- Glama: https://glama.ai/mcp/servers/Asaad-Siddiqui/corel-mcp/

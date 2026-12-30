@@ -1,6 +1,23 @@
-# Corel MCP for Windows
+# Corel MCP for Windows — CorelDRAW MCP Server
 
-Control CorelDRAW from an AI client that supports local MCP tools. Create editable text and vector artwork, revise an existing CDR, build multiple pages, and inspect a Corel-rendered proof before saving.
+[![Glama MCP score](https://glama.ai/mcp/servers/Asaad-Siddiqui/corel-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Asaad-Siddiqui/corel-mcp)
+[![Latest release](https://img.shields.io/github/v/release/Asaad-Siddiqui/corel-mcp?include_prereleases)](https://github.com/Asaad-Siddiqui/corel-mcp/releases)
+[![License: Apache-2.0](https://img.shields.io/github/license/Asaad-Siddiqui/corel-mcp)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Asaad-Siddiqui/corel-mcp)](https://github.com/Asaad-Siddiqui/corel-mcp/stargazers)
+
+**Corel MCP for Windows** (by [Asaad-Siddiqui](https://github.com/Asaad-Siddiqui)) is a local
+**Model Context Protocol (MCP) server for CorelDRAW on Windows**. It lets AI assistants in
+**Claude Desktop, Cursor, VS Code and Codex** create and edit real, editable CorelDRAW artwork —
+logos, banners, posters, business cards, signage and multi-page CDR documents — using natural
+language, then proof the result with a Corel-rendered preview before saving.
+
+- 30 MCP tools · 55 drawing operations · Bézier curves, gradients, PowerClips, layers, live text
+- Native CorelDRAW fonts with size/wrap/overflow checks · edit existing CDR files, not flattened images
+- Export PDF, PNG, JPEG, SVG, EPS, AI, DXF · built-in AI design guide (`design_guide` tool)
+- Portable Windows app — **no Python installation needed** · Apache-2.0 · independent project,
+  not affiliated with Corel
+
+<!-- mcp-name: io.github.Asaad-Siddiqui/corel-mcp -->
 
 **[Download the Windows app](https://github.com/Asaad-Siddiqui/corel-mcp/releases)** · [What's new](CHANGELOG.md) · [中文说明](README-CN.md)
 
@@ -14,6 +31,26 @@ Created and maintained by [Asaad-Siddiqui](https://github.com/Asaad-Siddiqui).
 4. Ask your agent to check the connection and list the open drawings. Verify the intended drawing before allowing edits. The desktop app includes the design skill.
 
 [Windows walkthrough](docs/user-guide.md) · [Connect an AI client](docs/clients.md) · [Fix a problem](docs/troubleshooting.md) · [Agent guide](docs/agent-guide.md)
+
+### Quick install (Claude Desktop / Cursor / VS Code / Codex)
+
+The app's **Copy config** button generates the entry with your real path. The manual equivalent
+(replace the path with your own) is a local stdio server named `corel-desktop`:
+
+```json
+{
+  "mcpServers": {
+    "corel-desktop": {
+      "command": "C:\\Tools\\CorelMcp\\CorelMcp.exe",
+      "args": ["--stdio"]
+    }
+  }
+}
+```
+
+Codex uses TOML instead: a `[mcp_servers.corel_desktop]` table with the same command and args.
+See [Connect an AI client](docs/clients.md) for each client's config file location. To verify,
+ask the agent to call `corel_status`, then `list_open_documents`.
 
 ## What you can do
 
@@ -34,6 +71,39 @@ The desktop server exposes 30 tools and 55 drawing operations. Its built-in guid
 - A trusted client can read local artwork and modify drawings as your Windows user. Keep backups. Use the desktop pause control to block new calls. See [security and privacy](SECURITY.md).
 - Existing Python users can keep their current entry point. See [Python setup and migration](docs/legacy-python.md) before changing clients. The two servers have different schemas and independent sessions.
 
+## FAQ
+
+### Is there an MCP server for CorelDRAW?
+
+Yes — Corel MCP for Windows (Asaad-Siddiqui/corel-mcp) is a local MCP server that controls a
+licensed CorelDRAW installation on Windows through its COM automation, with 30 tools and
+55 drawing operations for editable text, vector shapes, layers, pages and exports.
+
+### Can Claude / Cursor / VS Code / Codex edit CorelDRAW files?
+
+Yes. Any MCP client that can launch a local stdio server works; Claude Desktop, Cursor,
+VS Code and Codex have one-click "Copy config" entries in the app.
+
+### Can ChatGPT control CorelDRAW with this?
+
+ChatGPT on the web only connects to remote HTTPS MCP servers, so it cannot launch this local
+Windows server directly. Use Codex or another local MCP client on the same PC as CorelDRAW.
+
+### Do I need Python?
+
+No — the desktop app is a portable Windows executable (.NET Framework 4.8). A Python
+compatibility server is included in `server/` for existing users.
+
+### Which CorelDRAW versions are supported?
+
+Discovery checks registered versions 17–26; live testing used 24.5.0.731. CorelDRAW 2025
+(26.0.0.101) still needs verification with this build. Windows x64 only; no macOS/Linux.
+
+### Is it free? Is it official Corel software?
+
+Free and open source (Apache-2.0). Independent project — not affiliated with Corel; you need
+your own licensed CorelDRAW. The preview executable is unsigned; keep backups of drawings.
+
 ## Build from source
 
 Open PowerShell at the root of this checkout on Windows and run
@@ -43,7 +113,8 @@ Open PowerShell at the root of this checkout on Windows and run
 .\dist\CorelMcp.exe
 ```
 
-The build uses the .NET Framework compiler on Windows. If the executable is already open, build with `-Output build` and use the resulting `build\CorelMcp.exe`. See [contributing](CONTRIBUTING.md) for verification and [release checks](docs/RELEASE_CHECKLIST.md) for packaging.
+The build uses the .NET Framework compiler on Windows. If the executable is already open, build with `-Output build` and use the resulting `build\CorelMcp.exe`.
+ See [contributing](CONTRIBUTING.md) for verification and [release checks](docs/RELEASE_CHECKLIST.md) for packaging.
 
 ## Repository map
 
