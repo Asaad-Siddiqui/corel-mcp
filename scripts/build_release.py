@@ -1,15 +1,19 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 """Build a sanitized release ZIP from the project tree."""
 
 from __future__ import annotations
 
 import argparse
 import re
-import shutil
+import subprocess
+import zipfile
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DENIED_DIRS = {
+    "dist",
+    "build",
     ".git",
     ".venv",
     ".harness",
@@ -35,7 +39,7 @@ DENIED_FILES = {
     "updatedcontext.md",
     "log.md",
 }
-DENIED_SUFFIXES = {".pyc", ".pyo", ".log", ".cdr", ".zip"}
+DENIED_SUFFIXES = {".exe", ".bak", ".pyc", ".pyo", ".log", ".cdr", ".zip"}
 DENIED_PATTERNS = (
     re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/]+[\\/]"),
     re.compile(r"python3\.14\.3[\\/]python(?:\.exe)?"),
@@ -43,50 +47,35 @@ DENIED_PATTERNS = (
 )
 
 
-def ignore(directory: str, names: list[str]) -> list[str]:
-    ignored: list[str] = []
-    for name in names:
-        path = Path(directory) / name
-        if name in DENIED_DIRS or name in DENIED_FILES or path.suffix.lower() in DENIED_SUFFIXES:
-            ignored.append(name)
-    return ignored
-
-
-def validate_release(tree: Path) -> None:
-    for path in tree.rglob("*"):
-        if path.is_dir() and path.name in DENIED_DIRS:
-            raise RuntimeError(f"Denied directory in release: {path}")
-        if not path.is_file():
-            continue
-        if path.name in DENIED_FILES or path.suffix.lower() in DENIED_SUFFIXES:
-            raise RuntimeError(f"Denied file in release: {path}")
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue
-        for pattern in DENIED_PATTERNS:
-            if pattern.search(text):
-                raise RuntimeError(f"Machine-specific path in {path}")
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build a sanitized CorelDRAW Live MCP release")
-    parser.add_argument("--output-dir", type=Path, default=ROOT.parent)
+    parser = argparse.ArgumentParser(description="Package tracked Corel MCP source")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    listing = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    files = []
+    for item in listing.decode("utf-8").split("\0"):
+        if not item:
+            continue
+        path = ROOT / item
+        if (set(Path(item).parts) & DENIED_DIRS or path.name in DENIED_FILES
+                or path.suffix.lower() in DENIED_SUFFIXES or path.is_symlink()
+                or not path.resolve().is_relative_to(ROOT)):
+            raise RuntimeError(f"Unexpected source archive entry: {item}")
+        if path.suffix != ".ico":
+            contents = path.read_text(encoding="utf-8")
+            if any(pattern.search(contents) for pattern in DENIED_PATTERNS):
+                raise RuntimeError(f"Machine-specific path in {item}")
+        files.append(item)
 
-    with (ROOT / "pyproject.toml").open("rb") as file:
-        version = tomllib.load(file)["project"]["version"]
-
+    if not {"LICENSE", "NOTICE", "server/server.py", "desktop/Program.cs"}.issubset(files):
+        raise RuntimeError("Incomplete source tree")
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    release_name = f"coreldraw-mcp-{version}"
-    release_tree = args.output_dir / release_name
-    archive = args.output_dir / f"{release_name}.zip"
-    shutil.rmtree(release_tree, ignore_errors=True)
-    archive.unlink(missing_ok=True)
-
-    shutil.copytree(ROOT, release_tree, ignore=ignore)
-    validate_release(release_tree)
-    shutil.make_archive(str(archive.with_suffix("")), "zip", args.output_dir, release_name)
+    name = f"coreldraw-mcp-source-{version}"
+    archive = args.output_dir / f"{name}.zip"
+    with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as bundle:
+        for item in files:
+            bundle.write(ROOT / item, f"{name}/{item}")
     print(archive)
 
 

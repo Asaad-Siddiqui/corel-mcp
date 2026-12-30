@@ -1,12 +1,15 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 import argparse
 import os
 import sys
 from pathlib import Path
 from dotenv import load_dotenv
-from fastmcp import FastMCP
 from loguru import logger
 
 load_dotenv(Path(__file__).parent.parent / ".env")
+# FastMCP reads its environment during import. Keep stdout reserved for JSON-RPC.
+os.environ.setdefault("FASTMCP_SHOW_SERVER_BANNER", "false")
+from fastmcp import FastMCP
 
 from core.connection import close_connection, init_connection
 
@@ -53,6 +56,7 @@ def register_tools():
     # original 70+ low-level tools during migration.
     compact_tools = [
         live.corel_status,
+        live.list_fonts,
         live.list_open_documents,
         live.attach_active_document,
         live.attach_open_document,
@@ -213,10 +217,10 @@ def main():
 
     logger.info("Starting CorelDRAW Live MCP Server...")
 
-    if init_connection():
-        logger.info("CorelDRAW connected")
-    else:
-        logger.warning("CorelDRAW is not connected; tools will retry attachment lazily")
+    # Compact tools attach lazily so an unavailable COM server cannot block initialize.
+    if os.environ.get("COREL_TOOL_PROFILE", "compact").lower() == "legacy":
+        if not init_connection():
+            logger.warning("CorelDRAW is not connected; call corel_status to retry")
 
     register_tools()
     profile = os.environ.get("COREL_TOOL_PROFILE", "compact").lower()
@@ -230,7 +234,7 @@ def main():
         if transport != "stdio":
             mcp.run(transport=transport, host=args.host, port=args.port)
         else:
-            mcp.run(transport="stdio")
+            mcp.run(transport="stdio", show_banner=False)
     finally:
         close_connection()
         logger.info("MCP server stopped")

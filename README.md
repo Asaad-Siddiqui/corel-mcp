@@ -1,209 +1,61 @@
-# CorelDRAW Live MCP
+# Corel MCP for Windows
 
-Control the exact document already open in CorelDRAW through the Model Context Protocol. Version 0.2.2 focuses on safe live editing, predictable coordinates, atomic undo, and cross-model reliability.
+Control CorelDRAW from an AI client that supports local MCP tools. Create editable text and vector artwork, revise an existing CDR, build multiple pages, and inspect a Corel-rendered proof before saving.
 
-> Windows-only: CorelDRAW automation uses the local COM API. The MCP server must run on the same Windows computer as CorelDRAW.
->
-> **Supported usage scope:** This project is intended only for desktop applications and local CLI agents that support user-configured/custom MCP servers—for example Claude Desktop and compatible desktop/CLI clients such as Antigravity. It is not designed for browser-only AI websites that cannot start or connect to a local custom MCP server. A desktop ChatGPT client is supported only when that specific app/version provides custom local MCP configuration.
+**Windows 1.0 preview 3** · **Python compatibility server 0.2.3** · [中文说明](README-CN.md)
 
-## What changed in 0.2.2
+## Start here
 
-- Attaches to an existing CorelDRAW process by default; it will not silently launch a second instance.
-- Binds every edit to an explicit document session.
-- Uses one public coordinate system: page top-left, Y downward, millimetres.
-- Applies related changes atomically as one CorelDRAW Undo command.
-- Detects both stale agent revisions and external document changes before editing.
-- Prevents preview/export from overwriting files unless `overwrite=true`.
-- Keeps hidden and non-printable layers unchanged during preview and export.
-- Lazily reconnects when CorelDRAW starts after the MCP server.
-- Separates live edit, create, save, Save As, preview, and export.
-- Exposes a compact 14-tool MCP catalog instead of 70+ overlapping tools.
-- Fixes nested COM-thread deadlocks and double Y-coordinate conversion.
+1. Get the **Windows portable ZIP** from a published [release](https://github.com/Asaad-Siddiqui/corel-mcp/releases) when available. For a development build, open the latest successful **Windows checks** run on [Actions](https://github.com/Asaad-Siddiqui/corel-mcp/actions/workflows/windows.yml) for `main` and download **Corel-MCP-Windows** under **Artifacts**. GitHub may require sign-in. The green **Code → Download ZIP** button gives you the source.
+2. Extract the whole folder to a location you will keep. Open `CorelMcp.exe`. The preview is unsigned. Use only a build you trust.
+3. Start CorelDRAW and check the connected version. In Corel MCP choose your AI client, click **Copy config**, merge that entry into the client's MCP settings and reconnect once.
+4. Ask your agent to check the connection and list the open drawings. Verify the intended drawing before allowing edits. The desktop app includes the design skill.
 
-See [the phased implementation document](docs/PHASED_IMPLEMENTATION.md) for completed and planned phases.
-Use [the manual Windows/CorelDRAW test plan](docs/MANUAL_TEST_PLAN.md) before production use.
+[Windows walkthrough](docs/user-guide.md) · [Connect an AI client](docs/clients.md) · [Fix a problem](docs/troubleshooting.md) · [Agent guide](docs/agent-guide.md)
 
-## Requirements
+## What you can do
 
-- Windows 10/11
-- CorelDRAW X6 or newer; certify your exact version before production use
-- 64-bit Python 3.11–3.13 recommended
-- Python bitness matching CorelDRAW
+| Task | How it works |
+| --- | --- |
+| Change lettering | Search CorelDRAW's available font families, apply one to live text, then inspect the actual family, size, line wrapping and overflow. |
+| Build a layout | Create named layers, curves, shapes, native gradient stops, transparency, PowerClips and editable stories. |
+| Work across pages | Inspect page names and sizes, target pages by index and split long builds into resumable batches. |
+| Revise a form | Find text by ID, inspect aligned rectangle grids and edit outlines. Native table cells have limited automation support. |
+| Proof and save | Render PNG previews, compare aligned images locally, save a new CDR or export PDF, PNG, JPEG, SVG, EPS, AI or DXF. Filter support varies. |
 
-## Install
+The desktop server exposes 30 tools and 55 drawing operations. Its built-in guide is available as the `design_guide` tool, the `coreldraw-design` prompt and nine MCP resources. No Python installation or separate skill setup is needed for the desktop build. A flattened image may need manual reconstruction. Ask for a proof before accepting a match.
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
+## Requirements and boundaries
 
-Optional features are separate so MCP-only users do not install heavy agent and data-processing packages:
+- Windows x64, .NET Framework 4.8 and a licensed CorelDRAW installation with COM automation. Discovery checks registered majors 17–26. Live checks used **24.5.0.731**. CorelDRAW 2025 **26.0.0.101** still needs verification with this build.
+- A desktop or CLI AI client that can launch local stdio tools. The AI provider may have its own account requirements and receive tool results such as page previews.
+- A trusted client can read local artwork and modify drawings as your Windows user. Keep backups. Use the desktop pause control to block new calls. See [security and privacy](SECURITY.md).
+- Existing Python users can keep their current entry point. See [Python setup and migration](docs/legacy-python.md) before changing clients. The two servers have different schemas and independent sessions.
+
+## Build from source
+
+Open PowerShell at the root of this checkout on Windows and run
 
 ```powershell
-pip install ".[agent]"       # Streamlit + bundled LLM agent
-pip install ".[datamerge]"   # Excel, barcode and image helpers
-pip install ".[https]"       # Optional local HTTPS wrapper
-pip install ".[all]"         # Everything
+.\build.ps1 -Test
+.\dist\CorelMcp.exe
 ```
 
-Start CorelDRAW and open the document you want to edit before starting the server.
+The build uses the .NET Framework compiler on Windows. If the executable is already open, build with `-Output build` and use the resulting `build\CorelMcp.exe`. See [contributing](CONTRIBUTING.md) for verification and [release checks](docs/RELEASE_CHECKLIST.md) for packaging.
 
-```powershell
-$env:COREL_ATTACH_POLICY = "existing_only"
-python server\server.py --transport stdio
-```
+## Repository map
 
-## MCP client configuration
+| Location | Purpose |
+| --- | --- |
+| [desktop](desktop/) | WPF application, local transport, MCP catalog, CorelDRAW automation and proofing |
+| [coreldraw-design](coreldraw-design/SKILL.md) | Canonical design instructions compiled into the executable |
+| [docs](docs/) | User, AI, compatibility, testing and maintenance guides |
+| [server](server/) | Python compatibility server and optional older tools |
+| [tests](tests/) | Desktop contract checks, Python regressions and opt-in Windows tests |
+| [scripts](scripts/) | Packaging tools for portable builds and tracked source |
 
-Replace the two example paths with paths on the user's computer.
-
-```json
-{
-  "mcpServers": {
-    "coreldraw-live": {
-      "command": "C:\\path\\to\\coreldraw-mcp\\.venv\\Scripts\\python.exe",
-      "args": [
-        "C:\\path\\to\\coreldraw-mcp\\server\\server.py",
-        "--transport",
-        "stdio"
-      ],
-      "env": {
-        "PYTHONUNBUFFERED": "1",
-        "COREL_ATTACH_POLICY": "existing_only",
-        "COREL_TOOL_PROFILE": "compact"
-      }
-    }
-  }
-}
-```
-
-This local stdio configuration is intended for desktop applications and local CLI agents that support custom MCP servers, including Claude Desktop, Claude Code, Antigravity-compatible CLI environments, Gemini CLI, Cursor, and VS Code.
-
-A desktop ChatGPT app should be treated as compatible only if its installed version supports adding and running a custom local MCP server. Browser-only ChatGPT and other web-only AI interfaces are outside the supported scope because they cannot directly run this local stdio process.
-
-## Safe live-edit workflow
-
-1. `corel_status`
-2. `list_open_documents`
-3. `attach_active_document` or `attach_open_document`
-4. `inspect_document`
-5. `apply_operations` using the returned revision
-6. `render_preview` when visual verification is needed
-7. `save_current_document` only when explicitly requested
-8. `detach_document`
-
-`attach_active_document` never creates or opens a document. `save_current_document` never invents another filename.
-
-## Coordinate contract
-
-All public geometry is expressed as:
-
-```json
-{
-  "coordinate_space": "page_top_left",
-  "unit": "mm",
-  "bounds": {"x": 10, "y": 20, "width": 80, "height": 30}
-}
-```
-
-- `(0,0)` is the page top-left.
-- X increases right.
-- Y increases down.
-- The driver converts coordinates to CorelDRAW exactly once.
-
-## Atomic operation example
-
-```json
-{
-  "session_id": "sess_example",
-  "expected_revision": 4,
-  "label": "Update sale heading",
-  "operations": [
-    {
-      "op": "text.set_content",
-      "shape_id": "128",
-      "value": "SUMMER SALE"
-    },
-    {
-      "op": "text.set_style",
-      "shape_id": "128",
-      "font_family": "Montserrat",
-      "font_size_pt": 30,
-      "bold": true
-    },
-    {
-      "op": "shape.move",
-      "shape_id": "128",
-      "x": 20,
-      "y": 15
-    }
-  ]
-}
-```
-
-Supported operation names in 0.2.2:
-
-- `text.set_content`
-- `text.set_style`
-- `text.create_frame`
-- `shape.set_bounds`
-- `shape.move`
-- `shape.resize`
-- `shape.create_rectangle`
-- `shape.rotate`
-- `shape.rename`
-- `shape.delete`
-- `fill.set_cmyk`
-- `fill.set_rgb`
-
-## Tool profiles
-
-Production default:
-
-```powershell
-$env:COREL_TOOL_PROFILE = "compact"
-```
-
-Temporary migration profile exposing the original tools:
-
-```powershell
-$env:COREL_TOOL_PROFILE = "legacy"
-```
-
-The legacy profile is not recommended for general AI clients because the large catalog reduces tool-selection reliability.
-
-## Tests
-
-Platform-independent unit tests:
-
-```powershell
-python -m unittest discover -s tests -v
-python -m compileall -q server tests
-```
-
-Windows/CorelDRAW end-to-end test:
-
-```powershell
-python server\test_e2e.py
-```
-
-The final release gate must be run on Windows with each supported CorelDRAW version. Linux tests cannot validate COM behaviour.
-
-## Reference-image reconstruction
-
-The project retains a reconstruction foundation, but a flattened image cannot guarantee a perfect editable clone. Production reconstruction requires OCR, font matching, asset detection, vector tracing, and a render-and-compare loop. See Phase 3 in the implementation plan.
-
-## Security
-
-- Never commit `.env` files, API keys, logs, generated customer designs, or crash dumps.
-- Keep the local server on stdio or loopback-only networking.
-- Do not expose CorelDRAW COM automation directly to the public internet.
-- Require explicit confirmation before overwrite, destructive edits, or remote execution.
-- Set `COREL_OUTPUT_ROOT` to restrict Save As, preview, and export destinations to one approved directory.
-- Preview/export defaults to `overwrite=false` and rejects an existing destination.
+[Changes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Maintainer guide](docs/maintenance.md) · [Report a bug](https://github.com/Asaad-Siddiqui/corel-mcp/issues/new/choose)
 
 ## License
 
-Apache License 2.0. See `LICENSE` and `NOTICE`.
+Apache License 2.0. Keep [LICENSE](LICENSE) and [NOTICE](NOTICE) with redistributions. The original attribution is preserved. The Windows host and subsequent changes are credited separately. CorelDRAW belongs to its respective owner. This project is independent and includes no Corel software, fonts or customer artwork.

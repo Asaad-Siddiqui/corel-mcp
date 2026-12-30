@@ -1,5 +1,21 @@
 # Changelog
 
+## Windows 1.0 preview 3 and Python 0.2.3 — 2026-12-30
+
+- Read font families directly from CorelDRAW in batches. Choose an exact family for new or existing text, guard the entire story and verify the applied face. Windows previews remain available separately.
+- Added desktop inspection for rectangle-based grids, document units, shape names and connection details. Expanded the embedded guidance on typography, overflow, borders and instance selection.
+- Corrected Python shape IDs, the bottom-left anchor, page offsets, unit conversion, dirty-state reporting, type readback and overflow checks. The compact stdio server defers COM until first use and disables the banner. Explicit Dispatch remains opt-in.
+- Save As passes real Corel options, checks for occupied destinations, verifies the written document and updates the session without replaying a failed save. Python attachment rejects ambiguous names and wrong paths. The older title-block helper now needs a new output path.
+- Added regression and live test coverage, Windows packaging checks, user and agent documentation and contribution guidance. Live tests used 24.5.0.731. Version 26 still needs a local retest.
+
+## 1.0 preview 2 — 2026-12-30
+
+- Added a portable WPF desktop app with a local stdio MCP server and version discovery for CorelDRAW 17–26.
+- Embedded the CorelDRAW design skill in the app, MCP prompt, tools and resources. Added font proofs, image comparison, page plans, incremental builds and revision-checked edit files.
+- Added native multi-stop fills, fountain transparency and event-based document tracking with a fallback for older installations.
+- Preserved the 0.2.2 Python compatibility server and upstream license notices. Removed tracked runtime logs and bytecode from the checkout. Added desktop tests and a portable-package allowlist.
+- Live verification covered CorelDRAW 24.5.0.731. See [desktop checks](docs/desktop-checks.md) for release coverage.
+
 ## 0.2.2 — Release hygiene and export timeout
 
 ### Fixed

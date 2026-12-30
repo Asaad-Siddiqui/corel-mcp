@@ -1,6 +1,8 @@
 # CorelDRAW MCP — Phased Implementation Plan
 
-## Current release: 0.2.2 Live Edit Core
+> Historical Python roadmap for 0.2.2. The [current overview](../README.md) and [release process](RELEASE_CHECKLIST.md) supersede these plans.
+
+## 0.2.2 Live Edit Core
 
 This release changes the project from a collection of independent active-document COM calls into a session-based live-edit engine.
 

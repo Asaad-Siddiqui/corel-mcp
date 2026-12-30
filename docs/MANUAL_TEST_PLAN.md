@@ -1,4 +1,6 @@
-# Manual Windows/CorelDRAW Test Plan
+# Python compatibility server manual tests
+
+For the Windows desktop app use [desktop checks](desktop-checks.md).
 
 Run this plan on a **copy of a non-production CDR file**. Record the CorelDRAW version, Windows version, Python version, MCP client, and test result.
 
@@ -13,7 +15,7 @@ Run this plan on a **copy of a non-production CDR file**. Record the CorelDRAW v
 ## 2. Exact document attachment
 
 1. Open two differently named CDR files.
-2. Attach each one by its returned document identifier.
+2. Attach each one by its exact full path.
 3. Confirm the selected file becomes active and no second CorelDRAW instance is launched.
 4. Confirm `detach_document` leaves CorelDRAW and the CDR file open.
 
@@ -24,7 +26,7 @@ Run this plan on a **copy of a non-production CDR file**. Record the CorelDRAW v
 3. Confirm the object is right-side-up and exactly 20 mm from the left and 15 mm from the top.
 4. Apply a transaction containing text and geometry changes.
 5. Press CorelDRAW Undo once; the complete transaction should be undone in one step.
-6. Trigger one intentionally invalid operation in a multi-operation transaction; no partial edits should remain.
+6. Trigger an invalid operation in a multi-operation batch. Check for partial edits. A failed empty group must never undo an earlier user action.
 
 ## 4. External-edit conflict detection
 
@@ -69,4 +71,4 @@ Browser-only clients are outside the supported scope.
 
 ## Release gate
 
-Do not mark a CorelDRAW version as certified until all sections pass on that exact version. Keep failures with the server log, CorelDRAW version, document type, and reproduction steps.
+Do not mark a CorelDRAW version as certified until all sections pass on that exact version. Record the build, document type and reproduction steps. Share only a redacted error excerpt.

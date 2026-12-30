@@ -1,4 +1,5 @@
-"""Live CorelDRAW document sessions and atomic transaction execution.
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+"""Live CorelDRAW document sessions and command-group execution.
 
 A session binds AI operations to one verified document instead of repeatedly
 using whichever document happens to be active.  All COM access is serialized by
@@ -16,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Literal, Optional
 
 from core.connection import get_connection
+from core.sdk import CDR_TEXT_SHAPE, UNITS, modified, units_per_mm
 
 SessionMode = Literal["edit_active", "edit_file", "create_new", "duplicate_then_edit"]
 _CDR_MILLIMETER = 3
@@ -54,11 +56,6 @@ def _full_path(doc: Any) -> str:
 
 def _document_fingerprint(doc: Any) -> str:
     """Cheap content fingerprint used to detect edits made outside MCP."""
-    old_unit = _safe_attr(doc, "Unit", None)
-    try:
-        doc.Unit = _CDR_MILLIMETER
-    except Exception:
-        old_unit = None
     parts: list[str] = [str(_safe_attr(doc.Pages, "Count", 0))]
 
     def add_shapes(shapes: Any) -> None:
@@ -79,10 +76,13 @@ def _document_fingerprint(doc: Any) -> str:
                     ]
                 )
             )
-            try:
-                parts.append(str(shape.Text.Story.Text))
-            except Exception:
-                pass
+            if _safe_attr(shape, "Type") == CDR_TEXT_SHAPE:
+                story = _safe_attr(_safe_attr(shape, "Text"), "Story")
+                for prop in ("Text", "Font", "Size", "Bold", "Italic", "CharSpacing", "Alignment"):
+                    parts.append(str(_safe_attr(story, prop)))
+            outline = _safe_attr(shape, "Outline")
+            if _safe_attr(outline, "Type"):
+                parts.append(str(_safe_attr(outline, "Width")))
             try:
                 nested = shape.Shapes
                 if int(nested.Count) > 0:
@@ -103,11 +103,6 @@ def _document_fingerprint(doc: Any) -> str:
     except Exception:
         pass
     digest = hashlib.sha256("\n".join(parts).encode("utf-8", "replace")).hexdigest()
-    if old_unit is not None:
-        try:
-            doc.Unit = old_unit
-        except Exception:
-            pass
     return digest
 
 
@@ -116,7 +111,7 @@ class SessionManager:
         self._sessions: dict[str, DocumentSession] = {}
         self._lock = threading.RLock()
 
-    def _ensure_connected(self) -> None:
+    def ensure_connected(self) -> None:
         conn = get_connection()
         if conn.status.connected and conn.is_alive():
             return
@@ -126,7 +121,7 @@ class SessionManager:
             raise RuntimeError(conn.status.last_error or "CorelDRAW is not connected")
 
     def list_documents(self) -> list[dict[str, Any]]:
-        self._ensure_connected()
+        self.ensure_connected()
         conn = get_connection()
 
         def _list() -> list[dict[str, Any]]:
@@ -144,8 +139,8 @@ class SessionManager:
             for ordinal in range(1, count + 1):
                 doc = conn.app.Documents(ordinal)
                 page = doc.ActivePage
-                old_unit = _safe_attr(doc, "Unit", None)
-                doc.Unit = _CDR_MILLIMETER
+                unit = _safe_attr(doc, "Unit", None)
+                scale = units_per_mm(doc)
                 items.append(
                     {
                         "ordinal": ordinal,
@@ -156,15 +151,15 @@ class SessionManager:
                             or (active_path and _full_path(doc) == active_path)
                             or (not active_path and active_name and str(_safe_attr(doc, "Name", "")) == active_name)
                         ),
-                        "modified": bool(_safe_attr(doc, "Modified", False)),
+                        "modified": modified(doc),
+                        "document_unit": UNITS.get(unit),
+                        "document_unit_id": unit,
                         "pages": int(doc.Pages.Count),
                         "current_page": int(page.Index),
-                        "width_mm": round(float(page.SizeWidth), 3),
-                        "height_mm": round(float(page.SizeHeight), 3),
+                        "width_mm": round(float(page.SizeWidth) / scale, 3),
+                        "height_mm": round(float(page.SizeHeight) / scale, 3),
                     }
                 )
-                if old_unit is not None:
-                    doc.Unit = old_unit
             return items
 
         result = conn.safe_call(_list)
@@ -187,7 +182,7 @@ class SessionManager:
         return session
 
     def attach_active(self, mode: SessionMode = "edit_active") -> DocumentSession:
-        self._ensure_connected()
+        self.ensure_connected()
         conn = get_connection()
 
         def _attach() -> dict[str, Any]:
@@ -211,23 +206,24 @@ class SessionManager:
         return self._register(result["result"], mode)
 
     def attach_by_name(self, name_or_path: str, mode: SessionMode = "edit_file") -> DocumentSession:
-        self._ensure_connected()
+        self.ensure_connected()
         target_name = os.path.normcase(os.path.basename(name_or_path))
         target_path = os.path.normcase(os.path.abspath(name_or_path)) if os.path.isabs(name_or_path) else ""
         conn = get_connection()
 
         def _attach() -> dict[str, Any]:
-            count = int(conn.app.Documents.Count)
-            for ordinal in range(1, count + 1):
+            matches = []
+            for ordinal in range(1, int(conn.app.Documents.Count) + 1):
                 doc = conn.app.Documents(ordinal)
-                if target_path and _full_path(doc) == target_path:
-                    doc.Activate()
-                    return {"name": str(_safe_attr(doc, "FileName", "") or _safe_attr(doc, "Name", "Untitled")), "path": _full_path(doc), "ordinal": ordinal, "fingerprint": _document_fingerprint(doc)}
-                current_name = os.path.normcase(str(_safe_attr(doc, "FileName", "") or _safe_attr(doc, "Name", "")))
-                if current_name == target_name:
-                    doc.Activate()
-                    return {"name": str(_safe_attr(doc, "FileName", "") or _safe_attr(doc, "Name", "Untitled")), "path": _full_path(doc), "ordinal": ordinal, "fingerprint": _document_fingerprint(doc)}
-            raise RuntimeError(f"The requested document is not open: {name_or_path}")
+                name = str(_safe_attr(doc, "FileName", "") or _safe_attr(doc, "Name", ""))
+                path = _full_path(doc)
+                if (path == target_path if target_path else os.path.normcase(name) == target_name):
+                    matches.append((doc, ordinal, name, path))
+            if len(matches) != 1:
+                raise RuntimeError("No unique open document matches. Use list_open_documents and the exact path.")
+            doc, ordinal, name, path = matches[0]
+            doc.Activate()
+            return {"name": name, "path": path, "ordinal": ordinal, "fingerprint": _document_fingerprint(doc)}
 
         result = conn.safe_call(_attach)
         if not result["success"]:
@@ -235,7 +231,7 @@ class SessionManager:
         return self._register(result["result"], mode)
 
     def create_new(self, width_mm: float, height_mm: float) -> DocumentSession:
-        self._ensure_connected()
+        self.ensure_connected()
         if width_mm <= 0 or height_mm <= 0:
             raise ValueError("Document width and height must be greater than zero")
         conn = get_connection()
@@ -251,7 +247,7 @@ class SessionManager:
                 "fingerprint": _document_fingerprint(doc),
             }
 
-        result = conn.safe_call(_create)
+        result = conn.safe_call(_create, idempotent=False)
         if not result["success"]:
             raise RuntimeError(result.get("error") or "Unable to create document")
         return self._register(result["result"], "create_new")
@@ -276,16 +272,17 @@ class SessionManager:
                 doc = conn.app.Documents(ordinal)
                 if _full_path(doc) == session.file_path:
                     return doc
+            raise RuntimeError("The CorelDRAW document attached to this session is no longer open")
         # Unsaved documents are matched by original ordinal first, then name.
         if 1 <= session.document_ordinal <= count:
             candidate = conn.app.Documents(session.document_ordinal)
             current_name = str(_safe_attr(candidate, "FileName", "") or _safe_attr(candidate, "Name", "Untitled"))
-            if current_name == session.document_name:
+            if current_name == session.document_name and not _full_path(candidate):
                 return candidate
         for ordinal in range(1, count + 1):
             doc = conn.app.Documents(ordinal)
             current_name = str(_safe_attr(doc, "FileName", "") or _safe_attr(doc, "Name", "Untitled"))
-            if current_name == session.document_name:
+            if current_name == session.document_name and not _full_path(doc):
                 return doc
         raise RuntimeError("The CorelDRAW document attached to this session is no longer open")
 
@@ -298,26 +295,25 @@ class SessionManager:
         expected_revision: Optional[int] = None,
         label: str = "AI edit",
         refresh_fingerprint: bool = False,
+        side_effect: bool = False,
+        rebind: bool = False,
         timeout: float = 60.0,
     ) -> dict[str, Any]:
         session = self.get(session_id)
-        if mutation and expected_revision is not None and expected_revision != session.revision:
-            raise RuntimeError(
-                f"Revision conflict: expected {expected_revision}, current {session.revision}. "
-                "Inspect the document again before applying changes."
-            )
         conn = get_connection()
 
         def _execute() -> Any:
+            # A second request may have queued while the first was editing.
+            if mutation and expected_revision is not None and expected_revision != session.revision:
+                raise RuntimeError("Revision conflict: inspect the document before editing.")
             doc = self._resolve_document(session)
             current_fingerprint = _document_fingerprint(doc)
-            if mutation and session.fingerprint and current_fingerprint != session.fingerprint:
+            if (mutation or side_effect) and session.fingerprint and current_fingerprint != session.fingerprint:
                 raise RuntimeError(
                     "Document changed outside this MCP session. Inspect it again before applying changes."
                 )
             doc.Activate()
             old_unit = _safe_attr(doc, "Unit", None)
-            doc.Unit = _CDR_MILLIMETER
             group_started = False
             old_optimization = _safe_attr(conn.app, "Optimization", False)
             try:
@@ -326,13 +322,16 @@ class SessionManager:
                     group_started = True
                     conn.app.Optimization = True
                 value = action(doc)
+                if rebind:
+                    session.file_path = _full_path(doc)
+                    session.document_name = str(doc.FileName)
                 if group_started:
                     doc.EndCommandGroup()
                     group_started = False
                 if mutation:
                     session.revision += 1
                     session.fingerprint = _document_fingerprint(doc)
-                elif refresh_fingerprint:
+                elif refresh_fingerprint or side_effect:
                     session.fingerprint = _document_fingerprint(doc)
                 return value
             except Exception:
@@ -341,10 +340,12 @@ class SessionManager:
                         doc.EndCommandGroup()
                     except Exception:
                         pass
-                    try:
-                        doc.Undo()
-                    except Exception:
-                        pass
+                    # An empty command group may otherwise undo the user's previous edit.
+                    if _document_fingerprint(doc) != current_fingerprint:
+                        try:
+                            doc.Undo()
+                        except Exception:
+                            pass
                 raise
             finally:
                 if mutation:
@@ -353,7 +354,7 @@ class SessionManager:
                         conn.app.Refresh()
                     except Exception:
                         pass
-                if old_unit is not None:
+                if old_unit is not None and _safe_attr(doc, "Unit", None) != old_unit:
                     try:
                         doc.Unit = old_unit
                     except Exception:
@@ -362,7 +363,7 @@ class SessionManager:
         result = conn.safe_call(
             _execute,
             timeout=timeout,
-            idempotent=not mutation,
+            idempotent=not (mutation or side_effect),
         )
         if not result["success"]:
             raise RuntimeError(result.get("error") or "CorelDRAW operation failed")

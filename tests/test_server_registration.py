@@ -1,3 +1,4 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 import importlib.util
 import sys
 import types
@@ -36,7 +37,7 @@ class ServerRegistrationTests(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
-    def test_compact_profile_registers_fourteen_tools_via_decorator_api(self):
+    def test_compact_profile_registers_fifteen_tools_via_decorator_api(self):
         previous_modules = {
             name: sys.modules.get(name)
             for name in ("fastmcp", "loguru", "dotenv")
@@ -65,7 +66,7 @@ class ServerRegistrationTests(unittest.TestCase):
             module = self.load_server("coreldraw_mcp_server_fake")
             module.register_tools()
             self.assertEqual(module.mcp.name, "coreldraw-live")
-            self.assertEqual(len(module.mcp.registered), 14)
+            self.assertEqual(len(module.mcp.registered), 15)
         finally:
             for name, previous in previous_modules.items():
                 if previous is None:

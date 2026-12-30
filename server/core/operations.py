@@ -1,21 +1,39 @@
-"""Validated, atomic operation engine for live CorelDRAW edits."""
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
+"""Validated operation engine for live CorelDRAW edits."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from core.coordinates import Bounds, bounds_to_corel, corel_bounds_to_top_left
+from core.sdk import (
+    CDR_BOTTOM_LEFT as _CDR_BOTTOM_LEFT, CDR_TEXT_SHAPE as _CDR_TEXT_SHAPE,
+    SHAPE_NAMES, UNITS, font_families, modified, optional as _safe_attr, units_per_mm,
+)
 from tools.text import _get_text_content, _set_text_bold, _set_text_content, _set_text_font, _set_text_size
 
-_CDR_BOTTOM_LEFT = 1
-_CDR_TEXT_SHAPE = 3
 
+class PageGeometry:
+    """Map the requested page's local millimetres without changing document units."""
 
-def _safe_attr(obj: Any, name: str, default: Any = None) -> Any:
-    try:
-        return getattr(obj, name)
-    except Exception:
-        return default
+    def __init__(self, doc, page):
+        self.scale = units_per_mm(doc)
+        self.left = float(getattr(page, "LeftX", 0))
+        self.bottom = float(getattr(page, "BottomY", 0))
+        self.width = float(page.SizeWidth) / self.scale
+        self.height = float(page.SizeHeight) / self.scale
+
+    def read(self, shape) -> Bounds:
+        return corel_bounds_to_top_left(
+            (float(shape.PositionX) - self.left) / self.scale,
+            (float(shape.PositionY) - self.bottom) / self.scale,
+            float(shape.SizeWidth) / self.scale, float(shape.SizeHeight) / self.scale, self.height,
+        )
+
+    def native(self, bounds: Bounds):
+        left, bottom, right, top = bounds_to_corel(bounds, self.height)
+        return (self.left + self.scale * left, self.bottom + self.scale * bottom,
+                self.left + self.scale * right, self.bottom + self.scale * top)
 
 
 def _walk_shapes(shapes: Any, parent_path: list[str] | None = None):
@@ -70,54 +88,54 @@ class ShapeIndex:
 
 def _shape_type_name(shape: Any) -> str:
     value = int(_safe_attr(shape, "Type", -1))
-    return {
-        1: "rectangle",
-        2: "ellipse",
-        3: "text",
-        4: "curve",
-        5: "polygon",
-        6: "bitmap",
-        7: "group",
-    }.get(value, f"type_{value}")
+    return SHAPE_NAMES.get(value, f"type_{value}")
 
 
 def _with_bottom_left_reference(doc: Any):
-    """Small context helper implemented as a generator-free object for COM."""
     class ReferenceScope:
         def __enter__(self):
-            self.old = _safe_attr(doc, "ReferencePoint", None)
-            try:
-                doc.ReferencePoint = _CDR_BOTTOM_LEFT
-            except Exception:
-                self.old = None
-            return self
+            self.old = doc.ReferencePoint
+            doc.ReferencePoint = _CDR_BOTTOM_LEFT
 
         def __exit__(self, exc_type, exc, tb):
-            if self.old is not None:
-                try:
-                    doc.ReferencePoint = self.old
-                except Exception:
-                    pass
+            doc.ReferencePoint = self.old
     return ReferenceScope()
+
+
+def _style(shape, op):
+    text = shape.Text
+    if op.get("font_family"):
+        requested = str(op["font_family"])
+        _set_text_font(text, requested)
+        if text.Story.Font.casefold() != requested.casefold():
+            raise ValueError(f"CorelDRAW substituted a different font for {requested}")
+    if float(op.get("font_size_pt", 0) or 0) > 0:
+        _set_text_size(text, float(op["font_size_pt"]))
+    if "bold" in op:
+        _set_text_bold(text, bool(op["bold"]))
+    if "italic" in op:
+        text.Story.Italic = bool(op["italic"])
+    if "tracking" in op:
+        text.Story.CharSpacing = float(op["tracking"])
+    if "alignment" in op:
+        text.Story.Alignment = {"left": 1, "right": 2, "center": 3, "justify": 4}[op["alignment"]]
 
 
 def inspect_document_raw(doc: Any, page_index: int = 0, include_shapes: bool = True, max_shapes: int = 1000) -> dict[str, Any]:
     page = doc.ActivePage if page_index == 0 else doc.Pages(page_index)
-    page_height = float(page.SizeHeight)
-    page_width = float(page.SizeWidth)
+    geometry = PageGeometry(doc, page)
+    unit = _safe_attr(doc, "Unit")
+    truncated = False
     items: list[dict[str, Any]] = []
 
     if include_shapes:
         with _with_bottom_left_reference(doc):
             for shape, parent_path in _walk_shapes(page.Shapes):
                 if len(items) >= max_shapes:
+                    truncated = True
                     break
                 sid = str(_safe_attr(shape, "StaticID", ""))
-                width = float(_safe_attr(shape, "SizeWidth", 0.0) or 0.0)
-                height = float(_safe_attr(shape, "SizeHeight", 0.0) or 0.0)
-                left = float(_safe_attr(shape, "PositionX", 0.0) or 0.0)
-                bottom = float(_safe_attr(shape, "PositionY", 0.0) or 0.0)
-                b = corel_bounds_to_top_left(left, bottom, width, height, page_height)
+                b = geometry.read(shape)
                 item: dict[str, Any] = {
                     "shape_id": sid,
                     "name": str(_safe_attr(shape, "Name", "") or ""),
@@ -128,28 +146,44 @@ def inspect_document_raw(doc: Any, page_index: int = 0, include_shapes: bool = T
                     "bounds": {"x": round(b.x, 3), "y": round(b.y, 3), "width": round(b.width, 3), "height": round(b.height, 3)},
                     "locked": bool(_safe_attr(shape, "Locked", False)),
                 }
+                outline = _safe_attr(shape, "Outline")
+                if _safe_attr(outline, "Type", 0):
+                    width = _safe_attr(outline, "Width")
+                    if width is not None:
+                        item["stroke_mm"] = round(float(width) / geometry.scale, 4)
                 if int(_safe_attr(shape, "Type", -1)) == _CDR_TEXT_SHAPE:
-                    try:
-                        item["text"] = _get_text_content(shape.Text)
-                        item["editable_text"] = True
-                    except Exception:
-                        item["editable_text"] = False
+                    text = _safe_attr(shape, "Text")
+                    story = _safe_attr(text, "Story")
+                    item.update(
+                        text=_get_text_content(text),
+                        editable_text=story is not None,
+                        font_family=_safe_attr(story, "Font"),
+                        font_size_pt=_safe_attr(story, "Size"),
+                        bold=_safe_attr(story, "Bold"),
+                        italic=_safe_attr(story, "Italic"),
+                        tracking=_safe_attr(story, "CharSpacing"),
+                        alignment_id=_safe_attr(story, "Alignment"),
+                        linked_frames=_safe_attr(text, "FramesInLink"),
+                        overflow=_safe_attr(text, "Overflow"),
+                    )
                 items.append(item)
 
     return {
         "name": str(_safe_attr(doc, "FileName", "") or _safe_attr(doc, "Name", "Untitled")),
         "path": str(_safe_attr(doc, "FilePath", "") or ""),
-        "modified": bool(_safe_attr(doc, "Modified", False)),
+        "modified": modified(doc),
+        "document_unit": UNITS.get(unit),
+        "document_unit_id": unit,
         "pages": int(doc.Pages.Count),
         "current_page": int(page.Index),
         "canvas": {
-            "width": round(page_width, 3),
-            "height": round(page_height, 3),
+            "width": round(geometry.width, 3),
+            "height": round(geometry.height, 3),
             "unit": "mm",
             "coordinate_space": "page_top_left",
         },
         "shape_count_returned": len(items),
-        "truncated": include_shapes and len(items) >= max_shapes,
+        "truncated": truncated,
         "shapes": items,
     }
 
@@ -179,8 +213,13 @@ def apply_operations_raw(doc: Any, operations: list[dict[str, Any]]) -> list[dic
     if len(operations) > 250:
         raise ValueError("A single transaction supports at most 250 operations")
 
+    requested = {str(op["font_family"]).casefold() for op in operations if op.get("font_family")}
+    if requested:
+        missing = requested.difference(name.casefold() for name in font_families(doc.Application))
+        if missing:
+            raise ValueError(f"Unavailable in CorelDRAW: {sorted(missing)}. Use list_fonts first.")
     page = doc.ActivePage
-    page_height = float(page.SizeHeight)
+    geometry = PageGeometry(doc, page)
     shape_index = ShapeIndex(page)
     results: list[dict[str, Any]] = []
 
@@ -190,44 +229,40 @@ def apply_operations_raw(doc: Any, operations: list[dict[str, Any]]) -> list[dic
             if not name:
                 raise ValueError(f"Operation {index} is missing 'op'")
 
-            if name == "text.set_content":
+            if name in {"text.set_content", "text.set_style"}:
                 shape = shape_index.resolve(_target_id(op))
+                if int(shape.Type) != _CDR_TEXT_SHAPE:
+                    raise ValueError("Select an editable text shape")
                 old = _get_text_content(shape.Text)
-                _set_text_content(shape.Text, str(op.get("value", "")))
-                results.append({"index": index, "op": name, "shape_id": str(shape.StaticID), "old": old})
-
-            elif name == "text.set_style":
-                shape = shape_index.resolve(_target_id(op))
-                text = shape.Text
-                if op.get("font_family"):
-                    _set_text_font(text, str(op["font_family"]))
-                if float(op.get("font_size_pt", 0) or 0) > 0:
-                    _set_text_size(text, float(op["font_size_pt"]))
-                if "bold" in op:
-                    _set_text_bold(text, bool(op["bold"]))
-                results.append({"index": index, "op": name, "shape_id": str(shape.StaticID)})
+                if "expected_text" in op and old != op["expected_text"]:
+                    raise ValueError("The complete text story differs. Inspect before editing.")
+                result = {"index": index, "op": name, "shape_id": str(shape.StaticID)}
+                if name == "text.set_content":
+                    _set_text_content(shape.Text, str(op.get("value", "")))
+                    result["old"] = old
+                else:
+                    _style(shape, op)
+                    result["font_family"] = shape.Text.Story.Font
+                    result["font_size_pt"] = shape.Text.Story.Size
+                results.append(result)
 
             elif name in {"shape.set_bounds", "shape.move", "shape.resize"}:
                 shape = shape_index.resolve(_target_id(op))
-                current_w = float(shape.SizeWidth)
-                current_h = float(shape.SizeHeight)
-                current_left = float(shape.PositionX)
-                current_bottom = float(shape.PositionY)
-                current = corel_bounds_to_top_left(current_left, current_bottom, current_w, current_h, page_height)
+                current = geometry.read(shape)
                 if name == "shape.set_bounds":
                     desired = _required_bounds(op)
                 elif name == "shape.move":
                     desired = Bounds(float(op["x"]), float(op["y"]), current.width, current.height)
                 else:
                     desired = Bounds(current.x, current.y, float(op["width"]), float(op["height"]))
-                left, bottom, _, _ = bounds_to_corel(desired, page_height)
-                shape.SetSize(desired.width, desired.height)
+                left, bottom, _, _ = geometry.native(desired)
+                shape.SetSize(desired.width * geometry.scale, desired.height * geometry.scale)
                 shape.SetPosition(left, bottom)
                 results.append({"index": index, "op": name, "shape_id": str(shape.StaticID), "bounds": desired.__dict__})
 
             elif name == "shape.create_rectangle":
                 b = _required_bounds(op)
-                left, bottom, right, top = bounds_to_corel(b, page_height)
+                left, bottom, right, top = geometry.native(b)
                 radius = float(op.get("corner_radius", 0.0) or 0.0)
                 shape = page.ActiveLayer.CreateRectangle(left, bottom, right, top, radius, radius, radius, radius)
                 shape.Name = str(op.get("name") or f"rect_{shape.StaticID}")
@@ -236,15 +271,29 @@ def apply_operations_raw(doc: Any, operations: list[dict[str, Any]]) -> list[dic
 
             elif name == "text.create_frame":
                 b = _required_bounds(op)
-                left, bottom, right, top = bounds_to_corel(b, page_height)
+                left, bottom, right, top = geometry.native(b)
                 shape = page.ActiveLayer.CreateParagraphText(left, top, right, bottom, str(op.get("text", "")))
                 shape.Name = str(op.get("name") or f"text_{shape.StaticID}")
                 shape_index.add(shape)
-                if op.get("font_family"):
-                    _set_text_font(shape.Text, str(op["font_family"]))
-                if float(op.get("font_size_pt", 0) or 0) > 0:
-                    _set_text_size(shape.Text, float(op["font_size_pt"]))
+                _style(shape, op)
                 results.append({"index": index, "op": name, "shape_id": str(shape.StaticID), "name": shape.Name})
+
+            elif name in {"outline.set", "outline.none"}:
+                shape = shape_index.resolve(_target_id(op))
+                if name == "outline.none":
+                    shape.Outline.SetNoOutline()
+                else:
+                    width = float(op["stroke_mm"])
+                    color = op["stroke"]
+                    if not 0 < width <= 1000 or not isinstance(color, list) or len(color) not in (3, 4):
+                        raise ValueError("Use a positive stroke_mm and RGB or CMYK component array")
+                    if any(type(v) is not int or not 0 <= v <= (255 if len(color) == 3 else 100) for v in color):
+                        raise ValueError("Invalid stroke components")
+                    factory = doc.Application.CreateRGBColor if len(color) == 3 else doc.Application.CreateCMYKColor
+                    shape.Outline.Type = 1
+                    shape.Outline.Width = width * geometry.scale
+                    shape.Outline.Color = factory(*color)
+                results.append({"index": index, "op": name, "shape_id": str(shape.StaticID)})
 
             elif name in {"fill.set_cmyk", "fill.set_rgb"}:
                 shape = shape_index.resolve(_target_id(op))
@@ -283,16 +332,16 @@ def apply_operations_raw(doc: Any, operations: list[dict[str, Any]]) -> list[dic
                 width_mm = float(op.get("width_mm") or op.get("width") or 0.0)
                 height_mm = float(op.get("height_mm") or op.get("height") or 0.0)
                 if width_mm > 0 and height_mm > 0:
-                    page.SetSize(width_mm, height_mm)
-                page_height = float(page.SizeHeight)
+                    page.SetSize(width_mm * geometry.scale, height_mm * geometry.scale)
+                geometry = PageGeometry(doc, page)
                 shape_index = ShapeIndex(page)
                 results.append({
                     "index": index,
                     "op": name,
                     "page_index": int(page.Index),
                     "total_pages": int(doc.Pages.Count),
-                    "width_mm": float(page.SizeWidth),
-                    "height_mm": float(page.SizeHeight),
+                    "width_mm": geometry.width,
+                    "height_mm": geometry.height,
                 })
 
             else:

@@ -1,3 +1,4 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 """Compact, model-friendly MCP surface for safe live CorelDRAW editing."""
 
 from __future__ import annotations
@@ -6,7 +7,10 @@ import os
 from pathlib import Path
 from typing import Any
 
+from core.connection import get_connection
 from core.models import ToolResult
+from core.sdk import font_families
+from core.saving import save_as_cdr
 from core.operations import apply_operations_raw, inspect_document_raw
 from core.sessions import session_manager
 from tools import export as export_tools
@@ -52,9 +56,32 @@ def corel_status() -> ToolResult:
     """Return CorelDRAW connection health and all currently open documents."""
     try:
         docs = session_manager.list_documents()
-        return ToolResult.ok("CorelDRAW is connected", connected=True, documents=docs)
+        conn = get_connection()
+        return ToolResult.ok(
+            "CorelDRAW is connected", connected=True, documents=docs,
+            version=conn.status.version, prog_id=conn.config.app_name,
+            attach_policy=conn.config.attach_policy, connection_method=conn.status.connection_method,
+            window_handle=conn.status.window_handle,
+        )
     except Exception as exc:
         return _error(exc, "COREL_NOT_CONNECTED")
+
+
+def list_fonts(query: str = "", offset: int = 0, limit: int = 100) -> ToolResult:
+    """Read CorelDRAW FontList. Use an exact family with text.set_style or text.create_frame."""
+    try:
+        if offset < 0 or not 1 <= limit <= 1000:
+            raise ValueError("Use offset >= 0 and limit 1 to 1000")
+        session_manager.ensure_connected()
+        conn = get_connection()
+        read = conn.safe_call(lambda: font_families(conn.app))
+        if not read["success"]:
+            raise RuntimeError(read["error"])
+        matches = [name for name in read["result"] if query.casefold() in name.casefold()]
+        return ToolResult.ok("CorelDRAW fonts", source="corel", total=len(matches), offset=offset,
+                             fonts=matches[offset:offset+limit], truncated=offset+limit < len(matches))
+    except Exception as exc:
+        return _error(exc, "FONT_LIST_FAILED")
 
 
 def list_open_documents() -> ToolResult:
@@ -117,7 +144,7 @@ def apply_operations(
     label: str,
     operations: list[dict[str, Any]],
 ) -> ToolResult:
-    """Apply an atomic, single-undo batch to the attached live document; all geometry is page-top-left mm."""
+    """Apply a single command group, inspect before retrying any error to the attached live document; all geometry is page-top-left mm."""
     try:
         payload = session_manager.execute(
             session_id,
@@ -142,7 +169,7 @@ def undo_last_edit(session_id: str) -> ToolResult:
         session_manager.execute(
             session_id,
             lambda doc: doc.Undo(),
-            mutation=False,
+            side_effect=True,
             refresh_fingerprint=True,
         )
         # Undo is itself an external revision change from the agent's perspective.
@@ -159,7 +186,7 @@ def redo_last_edit(session_id: str) -> ToolResult:
         session_manager.execute(
             session_id,
             lambda doc: doc.Redo(),
-            mutation=False,
+            side_effect=True,
             refresh_fingerprint=True,
         )
         session = session_manager.get(session_id)
@@ -177,10 +204,13 @@ def save_current_document(session_id: str) -> ToolResult:
             name = str(getattr(doc, "FileName", "") or "")
             if not folder or not name:
                 raise RuntimeError("DOCUMENT_HAS_NO_PATH: use save_document_as for this new document")
+            path = _validated_destination(str(Path(folder) / name), suffixes={".cdr"}, overwrite=True)
             doc.Save()
-            return {"path": str(Path(folder) / name)}
+            if not path.is_file() or path.stat().st_size == 0:
+                raise OSError("The saved CDR could not be verified.")
+            return {"path": str(path), "bytes": path.stat().st_size}
 
-        payload = session_manager.execute(session_id, _save, mutation=False)
+        payload = session_manager.execute(session_id, _save, side_effect=True)
         return ToolResult.ok("Saved the current CorelDRAW document", **payload)
     except Exception as exc:
         code = "DOCUMENT_HAS_NO_PATH" if "DOCUMENT_HAS_NO_PATH" in str(exc) else "SAVE_FAILED"
@@ -197,14 +227,10 @@ def save_document_as(session_id: str, destination_path: str, overwrite: bool = F
         )
 
         def _save_as(doc):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            doc.SaveAs(str(path))
-            return {"path": str(path)}
+            saved = save_as_cdr(doc, path, overwrite=overwrite)
+            return {"path": str(saved), "bytes": saved.stat().st_size}
 
-        payload = session_manager.execute(session_id, _save_as, mutation=False)
-        session = session_manager.get(session_id)
-        session.file_path = os.path.normcase(os.path.abspath(str(path)))
-        session.document_name = path.name
+        payload = session_manager.execute(session_id, _save_as, side_effect=True, rebind=True)
         return ToolResult.ok("Saved the CorelDRAW document to a new path", **payload)
     except Exception as exc:
         return _error(exc, "SAVE_AS_FAILED")
@@ -233,7 +259,7 @@ def render_preview(
         payload = session_manager.execute(
             session_id,
             _preview,
-            mutation=False,
+            side_effect=True,
             timeout=300.0,
         )
         return ToolResult.ok("Rendered a preview of the live document", **payload)
@@ -282,7 +308,7 @@ def export_document(
         payload = session_manager.execute(
             session_id,
             _export,
-            mutation=False,
+            side_effect=True,
             timeout=300.0,
         )
         return ToolResult.ok(f"Exported the live document as {fmt}", **payload)

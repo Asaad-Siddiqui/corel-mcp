@@ -1,0 +1,29 @@
+{
+  "width_mm": 180, "height_mm": 90,
+  "pages": [
+    {
+      "name": "01 - Invitation",
+      "operations": [
+        {"op":"layer.create","name":"Artwork"},
+        {"op":"shape.create_rectangle","name":"Midnight","bounds":{"x":0,"y":0,"width":180,"height":90},"fill":"#101F40"},
+        {"op":"shape.create_ellipse","name":"Sun","bounds":{"x":127,"y":13,"width":38,"height":38},"gradient":{"start":"#FF7433","end":"#FFDC84","angle_degrees":90,"stops":[{"position":35,"color":"#FF9950"},{"position":67,"color":"#FFB760"}]}},
+        {"op":"shape.create_path","name":"Hills","path":"M 0 78 C 63 90 109 12 180 47 L 180 90 L 0 90 Z","fill":"#1D49A9"},
+        {"op":"shape.create_path","name":"Horizon","path":"M 0 85 C 72 90 118 38 180 56 L 180 90 L 0 90 Z","fill":"#376FE0"},
+        {"op":"layer.create","name":"Type"},
+        {"op":"text.create_artistic","name":"Series","text":"STUDIO   /   01","font_family":"Arial","bold":true,"bounds":{"x":13,"y":13,"width":35,"height":3},"fill":"#FFE4AE"},
+        {"op":"text.create_artistic","name":"Headline","text":"Open day","font_family":"Georgia","bold":true,"fill":"#FFFFFF","bounds":{"x":12,"y":24,"width":94,"height":21}}
+      ]
+    },
+    {
+      "name":"02 - Details",
+      "operations":[
+        {"op":"layer.create","name":"Paper"},
+        {"op":"shape.create_rectangle","name":"Ground","bounds":{"x":0,"y":0,"width":180,"height":90},"fill":"#FFF5E4"},
+        {"op":"shape.create_ellipse","name":"Marker","bounds":{"x":13,"y":12,"width":8,"height":8},"fill":"#FB652E"},
+        {"op":"layer.create","name":"Schedule"},
+        {"op":"text.create_artistic","name":"Title","text":"Inside the studio","font_family":"Georgia","bold":true,"bounds":{"x":12,"y":32,"width":132,"height":13},"fill":"#101F40"},
+        {"op":"text.create_artistic","name":"Agenda","text":"Printmaking    /    Drawing    /    Bookbinding","font_family":"Arial","bounds":{"x":13,"y":60,"width":98,"height":5},"fill":"#1D49A9"}
+      ]
+    }
+  ]
+}

@@ -1,11 +1,13 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 """工程图工具 — 标题栏填充、工程图框架组装"""
 
 import os
 
 from core.connection import get_connection
 from core.models import ToolResult
+from core.sdk import CDR_TEXT_SHAPE as _CDR_TEXT_SHAPE
+from core.saving import save_as_cdr
 
-_CDR_TEXT_SHAPE = 3
 
 
 def populate_title_block(
@@ -22,7 +24,7 @@ def populate_title_block(
     output_path: str = "",
 ) -> ToolResult:
     """填充工程图标题栏。打开工程图 CDR 模板，按参数替换标题栏各字段文字形状，
-    保存到 output_path（省略则覆盖原文件）。形状名称须与字段名一致（如 title_project_name）。"""
+    请指定新的 output_path，原文件不会被覆盖。形状名称须与字段名一致（如 title_project_name）。"""
     conn = get_connection()
     if not conn.status.connected:
         return ToolResult.fail("CorelDRAW 未连接")
@@ -30,7 +32,9 @@ def populate_title_block(
     if not os.path.isfile(template_path):
         return ToolResult.fail(f"模板文件不存在: {template_path}")
 
-    save_path = output_path or template_path
+    if not output_path:
+        return ToolResult.fail("Provide a new .cdr output_path to protect the original.")
+    save_path = output_path
 
     fields = {
         "title_project_name": project_name,
@@ -55,7 +59,7 @@ def populate_title_block(
         for s in page.Shapes:
             try:
                 if s.Type == _CDR_TEXT_SHAPE and s.Name in fields:
-                    s.Text.Story = str(fields[s.Name])
+                    s.Text.Story.Text = str(fields[s.Name])
                     replaced[s.Name] = str(fields[s.Name])
             except Exception:
                 skipped.append(s.Name)
@@ -68,7 +72,7 @@ def populate_title_block(
                 for s in pg.Shapes:
                     if s.Type == _CDR_TEXT_SHAPE and s.Name in fields and s.Name not in replaced:
                         try:
-                            s.Text.Story = str(fields[s.Name])
+                            s.Text.Story.Text = str(fields[s.Name])
                             replaced[s.Name] = str(fields[s.Name])
                         except Exception:
                             skipped.append(s.Name)
@@ -78,7 +82,7 @@ def populate_title_block(
         dirpath = os.path.dirname(save_path)
         if dirpath:
             os.makedirs(dirpath, exist_ok=True)
-        doc.SaveAs(save_path)
+        save_as_cdr(doc, save_path)
         doc.Close()
         not_found = [k for k in fields if k not in replaced]
         return {
@@ -88,7 +92,7 @@ def populate_title_block(
             "skipped": skipped,
         }
 
-    result = conn.safe_call(_populate)
+    result = conn.safe_call(_populate, idempotent=False)
     if result["success"]:
         r = result["result"]
         cnt = len(r["replaced"])
@@ -140,7 +144,7 @@ def assemble_engineering_drawing(
         for s in page.Shapes:
             try:
                 if s.Type == _CDR_TEXT_SHAPE and s.Name in field_map and field_map[s.Name]:
-                    s.Text.Story = str(field_map[s.Name])
+                    s.Text.Story.Text = str(field_map[s.Name])
                     replaced_fields[s.Name] = field_map[s.Name]
             except Exception:
                 pass
@@ -151,7 +155,7 @@ def assemble_engineering_drawing(
         dirpath = os.path.dirname(output_path)
         if dirpath:
             os.makedirs(dirpath, exist_ok=True)
-        doc.SaveAs(output_path)
+        save_as_cdr(doc, output_path)
         doc.Close()
         return {
             "output": output_path,
@@ -160,7 +164,7 @@ def assemble_engineering_drawing(
             "title_block_filled": replaced_fields,
         }
 
-    result = conn.safe_call(_assemble)
+    result = conn.safe_call(_assemble, idempotent=False)
     if result["success"]:
         r = result["result"]
         return ToolResult.ok(f"工程图已组装: {output_path}", **r)

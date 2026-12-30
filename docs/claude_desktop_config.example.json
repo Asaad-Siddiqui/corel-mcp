@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "coreldraw-live": {
+      "command": "C:\\Tools\\corel-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["-u", "C:\\Tools\\corel-mcp\\server\\server.py", "--transport", "stdio"],
+      "env": {
+        "PYTHONUNBUFFERED": "1",
+        "FASTMCP_SHOW_SERVER_BANNER": "false",
+        "COREL_ATTACH_POLICY": "existing_only",
+        "COREL_TOOL_PROFILE": "compact"
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+name: Report a bug
+description: Report a connection, editing, preview or save failure using a disposable drawing.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep this report free of private artwork, logs, local paths, credentials and license details.
+        Use SECURITY.md for sensitive reports.
+  - type: dropdown
+    id: server
+    attributes:
+      label: Which server did you run?
+      options:
+        - Windows app
+        - Python compact
+        - Python legacy
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Versions and client
+      description: Windows, CorelDRAW build and edition, Corel MCP version, AI client and transport. For Python add Python, FastMCP and attach policy.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What did you do?
+      description: Use a new drawing or synthetic sample. Mention whether an original file was affected.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened?
+      description: Include a redacted error message and tool name if available.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Did anything help?
+      description: Optional. Separate observations from possible causes.

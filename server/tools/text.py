@@ -1,12 +1,13 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 """Text tools: content, styling, overflow checks, and text-frame creation."""
 
 from core.connection import get_connection
 from core.models import ToolResult
+from core.sdk import CDR_TEXT_SHAPE as _CDR_TEXT_SHAPE
 
-_CDR_TEXT_SHAPE = 3
 _CDR_PARAGRAPH_TEXT = 1
 _CDR_MILLIMETER = 3
-_ALIGNMENT_MAP = {"left": 0, "center": 3, "right": 1, "none": 0}
+_ALIGNMENT_MAP = {"left": 1, "center": 3, "right": 2, "justify": 4, "none": 0}
 
 
 def _find_text_shape(shape_id: str):
@@ -16,32 +17,15 @@ def _find_text_shape(shape_id: str):
     if doc is None:
         return None
     target = str(shape_id)
-    try:
-        shapes = doc.ActivePage.Shapes
-        try:
-            shape = shapes(shape_id)
-        except Exception:
-            for s in shapes:
-                try:
-                    if str(s.StaticID) == target or s.Name == target:
-                        shape = s
-                        break
-                except Exception:
-                    continue
-            else:
-                return None
-        try:
-            if shape.Type == _CDR_TEXT_SHAPE:
-                return shape
-        except Exception:
-            pass
-        try:
-            _ = shape.Text
-        except Exception:
-            return None
-        return shape
-    except Exception:
-        return None
+    matches = []
+    for shape in doc.ActivePage.Shapes:
+        if int(shape.Type) != _CDR_TEXT_SHAPE:
+            continue
+        if str(shape.StaticID) == target:
+            return shape
+        if shape.Name == target:
+            matches.append(shape)
+    return matches[0] if len(matches) == 1 else None
 
 
 def _get_text_content(text) -> str:
@@ -84,6 +68,7 @@ def _set_text_font(text, font: str) -> None:
             return
         except Exception:
             continue
+    raise RuntimeError("CorelDRAW could not apply the requested font")
 
 
 def _set_text_size(text, size: float) -> None:
@@ -96,6 +81,7 @@ def _set_text_size(text, size: float) -> None:
             return
         except Exception:
             continue
+    raise RuntimeError("CorelDRAW could not apply the requested size")
 
 
 def _set_text_bold(text, bold: bool) -> None:
@@ -108,6 +94,7 @@ def _set_text_bold(text, bold: bool) -> None:
             return
         except Exception:
             continue
+    raise RuntimeError("CorelDRAW could not apply the requested weight")
 
 
 def _apply_default_text_style(shape, frame_height: float) -> None:
@@ -166,7 +153,7 @@ def set_text_style(
         text = shape.Text
         if font:
             _set_text_font(text, font)
-            changes["font"] = font
+            changes["font"] = text.Story.Font
         if size > 0:
             _set_text_size(text, size)
             changes["size"] = size
@@ -174,17 +161,11 @@ def set_text_style(
             _set_text_bold(text, True)
             changes["bold"] = True
         if italic:
-            try:
-                text.FontProperties.Italic = True
-                changes["italic"] = True
-            except Exception:
-                pass
+            text.Story.Italic = True
+            changes["italic"] = text.Story.Italic
         if alignment and alignment in _ALIGNMENT_MAP:
-            try:
-                text.Alignment = _ALIGNMENT_MAP[alignment]
-                changes["alignment"] = alignment
-            except Exception:
-                pass
+            text.Story.Alignment = _ALIGNMENT_MAP[alignment]
+            changes["alignment"] = alignment
         if not changes:
             raise ValueError("No style changes were specified")
         return {"shape_id": shape_id, "changes": changes}
@@ -228,16 +209,7 @@ def check_text_overflow(shape_id: str) -> ToolResult:
         if shape is None:
             raise ValueError(f"Text shape not found: {shape_id}")
         text_type = shape.Text.Type
-        overflowing = False
-        if text_type == _CDR_PARAGRAPH_TEXT:
-            try:
-                overflowing = shape.Text.Overflows
-            except Exception:
-                try:
-                    overflowing = shape.Text.IsOverflowing
-                except Exception:
-                    pass
-        content_length = 0
+        overflowing = bool(shape.Text.Overflow) if text_type in (_CDR_PARAGRAPH_TEXT, 3) else False
         content_length = len(_get_text_content(shape.Text))
         return {
             "shape_id": shape_id,
@@ -348,7 +320,7 @@ def set_text_alignment(shape_id: str, align_h: str = "left", align_v: str = "top
     if not conn.status.connected:
         return ToolResult.fail("CorelDRAW is not connected")
 
-    h_map = {"left": 0, "right": 1, "center": 3, "justify": 4}
+    h_map = _ALIGNMENT_MAP
     v_map = {"top": 0, "center": 1, "middle": 1, "bottom": 2, "justify": 3}
 
     def _align():
@@ -358,13 +330,7 @@ def set_text_alignment(shape_id: str, align_h: str = "left", align_v: str = "top
         
         t = shape.Text
         if align_h and align_h.lower() in h_map:
-            try:
-                t.Alignment = h_map[align_h.lower()]
-            except Exception:
-                try:
-                    t.Story.Alignment = h_map[align_h.lower()]
-                except Exception:
-                    pass
+            t.Story.Alignment = h_map[align_h.lower()]
 
         if align_v and align_v.lower() in v_map and shape.Text.Type == _CDR_PARAGRAPH_TEXT:
             try:

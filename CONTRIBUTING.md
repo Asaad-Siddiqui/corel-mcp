@@ -1,80 +1,40 @@
-# Contributing to CorelDRAW Signage MCP
+# Contributing to Corel MCP
 
-## 平台限制说明
+You can help without writing code. A short reproduction on a different CorelDRAW build, a corrected translation or a clearer setup step is valuable.
 
-本项目核心功能依赖 **Windows + CorelDRAW COM API**，开发环境要求：
+## Report a problem
 
-- Windows 10/11
-- CorelDRAW X6 或更高版本（需已安装激活）
-- Python 3.11+，**必须是 64-bit**（与 CorelDRAW 位数一致）
+Search [existing issues](https://github.com/Asaad-Siddiqui/corel-mcp/issues) before opening a new one. Use a blank drawing or a synthetic file. Include the Windows build, CorelDRAW version and edition, server version, client, exact actions, expected result and the first error. Separate what you observed from a suspected cause. For Python add the interpreter, FastMCP version, tool profile and attach policy. Never include a customer's CDR, font files, usernames, full paths, license information, secrets or raw logs. Use [private reporting](SECURITY.md) for security concerns.
 
-在非 Windows 环境下，只能做语法检查（`ruff check`），无法运行端到端测试。
+## Send a change
 
----
+1. Fork this repository. Clone your fork and create a focused branch from `main`. Keep the Python entry point and desktop tool names compatible where possible.
+2. Change one behavior at a time. For a bug include a regression test. For an MCP tool update its schema, input validation, implementation, agent guidance and tests together. For a design instruction edit the source under `coreldraw-design/` and rebuild.
+3. Run the relevant checks below. Use disposable artwork for live testing. State what you tested and what you could not verify. Contributions without a CorelDRAW installation are welcome.
+4. Review `git diff --check` and `git status --short`. Keep executables, archives, caches, local configuration, artwork and credentials out of commits. Open a pull request explaining the user impact, the fix, tested versions and any migration or data-loss risk.
 
-## 快速开始
+### Windows desktop
 
-```bash
-git clone https://github.com/<your-fork>/coreldraw-signage-mcp
-cd coreldraw-signage-mcp
-
-python -m venv .venv
-.venv\Scripts\activate
-
-pip install -e ".[dev]"
-
-cp .env.example .env
-# 填入至少一个 LLM API Key
+```powershell
+.\build.ps1 -Test
+.\tests\desktop.ps1 -Exe .\dist\CorelMcp.exe -ThroughDesktop
 ```
 
----
+The first command tests the standalone protocol. The second starts or connects to the desktop host. Close older hosts before testing a new build. Use [desktop checks](docs/desktop-checks.md) for the opt-in live suite. Avoid modifying document units, global preferences or the user's active drawing just to inspect it. Never retry a timed-out edit automatically.
 
-## 提交规范
+### Python server
 
-使用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：
-
-| 前缀 | 用途 |
-|------|------|
-| `feat:` | 新增工具或功能 |
-| `fix:` | Bug 修复 |
-| `docs:` | 文档变更 |
-| `refactor:` | 不影响功能的代码重构 |
-| `chore:` | 构建/工具链变更 |
-
-## 代码规范
-
-提交前运行 lint：
-
-```bash
-ruff check server/
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt ruff
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m ruff check server tests
 ```
 
-配置见 `pyproject.toml`：`line-length=120`，`target-version=py311`，`select=E,F,I,N,W`。
+The unit suite uses test doubles. Run the [Python manual checks](docs/MANUAL_TEST_PLAN.md) when making COM changes. Use only the owning STA thread for live COM calls. Keep protocol stdout free of logs and banners.
 
----
+## Conduct and licensing
 
-## 新增 MCP 工具
+Be respectful, give actionable feedback and leave room for first-time contributors. Explain technical decisions without personal criticism. Report harassment through GitHub's reporting tools.
 
-新增工具必须同时完成以下三件事，缺一不可：
-
-1. **实现函数**：放在 `server/tools/` 对应模块，返回 `ToolResult`，参见 [CLAUDE.md](CLAUDE.md) 中的统一模式
-2. **注册工具**：在 `server/server.py` 的 `register_tools()` 中调用 `mcp.add_tool()`
-3. **写 docstring**：函数 docstring 会直接暴露给 Agent，描述清楚参数含义
-
-COM 常量用硬编码整数（`cdrPNG=776` 等），不从 `win32com.client.constants` 导入。
-
----
-
-## Pull Request 流程
-
-1. Fork → 新建分支（`feat/your-feature` 或 `fix/your-bug`）
-2. 实现 + `ruff check` 通过
-3. 在 PR 描述中说明：改了哪些工具、在哪个版本 CorelDRAW 测试过
-4. 如果无法在本地测试（非 Windows），请在 PR 中注明
-
----
-
-## 问题反馈
-
-- Bug 报告：使用 GitHub Issues，附上 CorelDRAW 版本、Python 版本和错误日志
-- 功能建议：先开 Issue 讨论，避免重复劳动
+Submit only work you have the right to contribute. Unless explicitly stated otherwise, intentional contributions are offered under the project's Apache License 2.0 terms, consistent with section 5. Contributors retain their copyrights. Preserve existing notices, identify modified upstream files and document third-party material and its license. Review any AI-assisted changes and verify their behavior. Do not include proprietary SDK assemblies or customer assets. See [LICENSE](LICENSE), [NOTICE](NOTICE) and the [maintainer guide](docs/maintenance.md).

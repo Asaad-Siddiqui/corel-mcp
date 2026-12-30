@@ -1,3 +1,4 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 """智能排版与多 Agent 协作工具 — 包含 Top-Left 坐标自动转换、美学设计系统与通用图像重建
 
 解决传统生成中元素颠倒 (Upside-down)、文字重叠、字号失调等问题，
@@ -10,6 +11,7 @@ from typing import Dict, Any, List, Optional
 
 from core.connection import get_connection
 from core.models import ToolResult
+from core.sdk import CDR_TEXT_SHAPE as _CDR_TEXT_SHAPE
 from core.design_system import get_palette, get_paper_spec
 from tools import colors, document, export, preflight, shapes, text
 
@@ -669,17 +671,8 @@ def reedit_active_document(search_text: str, replace_text: str) -> ToolResult:
         for p in doc.Pages:
             for s in p.Shapes:
                 try:
-                    if s.Type == 3:  # cdrTextShape
-                        txt = ""
-                        for getter in [lambda: s.Text.Story.Text, lambda: s.Text.Contents, lambda: str(s.Text.Story)]:
-                            try:
-                                val = str(getter())
-                                if val:
-                                    txt = val
-                                    break
-                            except Exception:
-                                continue
-
+                    if s.Type == _CDR_TEXT_SHAPE:  # cdrTextShape
+                        txt = text._get_text_content(s.Text)
                         if txt and search_lower in txt.lower():
                             import re
                             new_txt = re.sub(re.escape(search_text), replace_text, txt, flags=re.IGNORECASE)

@@ -1,3 +1,4 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 import os
 import sys
 import queue
@@ -21,7 +22,7 @@ class ConnectionConfig:
     reconnect_on_failure: bool = False
     # existing_only is the safe default for live editing.  It prevents a
     # temporary ROT/COM lookup failure from silently launching a second copy of
-    # CorelDRAW.  Use attach_or_launch only for unattended generation workers.
+    # CorelDRAW. Use attach_or_launch only when starting a new instance is acceptable.
     attach_policy: str = os.environ.get("COREL_ATTACH_POLICY", "existing_only")
 
 
@@ -31,6 +32,8 @@ class ConnectionStatus:
     app_running: bool = False
     version: Optional[str] = None
     last_error: Optional[str] = None
+    connection_method: Optional[str] = None
+    window_handle: Optional[int] = None
 
 
 class _COMTask:
@@ -133,25 +136,44 @@ class CorelDrawConnection:
             return False
 
         def _do_connect():
+            prog_id = self.config.app_name
+            policy = self.config.attach_policy
+            if policy not in {"existing_only", "attach_or_launch"}:
+                raise ValueError("Invalid COREL_ATTACH_POLICY. Use existing_only or attach_or_launch.")
             try:
-                return win32com.client.GetActiveObject(self.config.app_name)
-            except Exception:
-                if self.config.attach_policy == "existing_only":
+                app = win32com.client.GetActiveObject(prog_id)
+                method = "running_object"
+            except Exception as exc:
+                code = getattr(exc, "hresult", None)
+                reason = "MK_E_UNAVAILABLE (0x800401E3)" if code == -2147221021 else str(exc)
+                if policy != "attach_or_launch" or code != -2147221021:
                     raise RuntimeError(
-                        "No running CorelDRAW instance was found. Start CorelDRAW "
-                        "first or set COREL_ATTACH_POLICY=attach_or_launch."
-                    )
-                app = win32com.client.Dispatch(self.config.app_name)
-                app.Visible = self.config.visible
-                return app
+                        f"GetActiveObject({prog_id}) failed under {policy}: {reason}. "
+                        "Check registration and Windows session. Set COREL_CORELDRAW_APP_NAME to the "
+                        "installed version's ProgID. COREL_ATTACH_POLICY=attach_or_launch allows Dispatch "
+                        "which may open another instance. Verify list_open_documents before editing."
+                    ) from exc
+                app = win32com.client.Dispatch(prog_id)
+                method = "dispatch"
+            requested = prog_id.rsplit(".", 1)[-1]
+            if requested.isdigit() and int(app.VersionMajor) != int(requested):
+                raise RuntimeError(f"{prog_id} returned a different major version: {app.Version}")
+            if method == "dispatch" and self.config.visible and not app.Visible:
+                app.Visible = True
+            try:
+                handle = int(app.AppWindow.Handle)
+            except Exception:
+                handle = None
+            self._app = app
+            return ConnectionStatus(connected=True, app_running=True, version=str(app.Version),
+                                    connection_method=method, window_handle=handle)
 
         try:
-            self._app = self._com_thread.call(_do_connect)
-            version = self._com_thread.call(lambda: self._app.Version)
-            self._status = ConnectionStatus(connected=True, app_running=True, version=version)
+            self._status = self._com_thread.call(_do_connect)
             return True
         except Exception as e:
-            self._status = ConnectionStatus(connected=False, app_running=False, last_error=str(e))
+            self._app = None
+            self._status = ConnectionStatus(last_error=str(e))
             return False
 
     def disconnect(self) -> None:

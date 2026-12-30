@@ -1,3 +1,4 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 import sys
 import unittest
 from pathlib import Path
@@ -132,7 +133,7 @@ class SessionTests(unittest.TestCase):
         original = sessions.get_connection
         sessions.get_connection = lambda: connection
         try:
-            sessions.SessionManager()._ensure_connected()
+            sessions.SessionManager().ensure_connected()
             self.assertEqual(connection.connect_calls, 1)
         finally:
             sessions.get_connection = original
@@ -153,7 +154,7 @@ class SessionTests(unittest.TestCase):
         )
         return document, connection, manager, session
 
-    def test_failed_mutation_closes_group_and_calls_undo(self):
+    def test_empty_failed_mutation_does_not_undo_user_work(self):
         document, connection, manager, session = self.manager_for_document()
         original = sessions.get_connection
         sessions.get_connection = lambda: connection
@@ -167,7 +168,7 @@ class SessionTests(unittest.TestCase):
                 )
             self.assertEqual(document.begin_calls, 1)
             self.assertEqual(document.end_calls, 1)
-            self.assertEqual(document.undo_calls, 1)
+            self.assertEqual(document.undo_calls, 0)
             self.assertEqual(session.revision, 0)
         finally:
             sessions.get_connection = original

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CorelDRAW Design"
+  short_description: "Build and proof editable CorelDRAW designs"
+  default_prompt: "Use $coreldraw-design to create or revise my editable CorelDRAW artwork and verify the rendered result."

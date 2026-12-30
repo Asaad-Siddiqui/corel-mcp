@@ -1,3 +1,4 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 import sys
 import unittest
 from pathlib import Path
@@ -62,7 +63,7 @@ class Layer:
         self.page.Shapes.values.append(shape)
         return shape
     def CreateParagraphText(self, left, top, right, bottom, value):
-        shape = Shape(len(self.page.Shapes.values) + 1, 3, left, bottom, right-left, top-bottom)
+        shape = Shape(len(self.page.Shapes.values) + 1, 6, left, bottom, right-left, top-bottom)
         shape.Text = Text(value)
         self.page.Shapes.values.append(shape)
         return shape

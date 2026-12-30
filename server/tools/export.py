@@ -1,8 +1,10 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 import os
 from pathlib import Path
 
 from core.connection import get_connection
 from core.models import ToolResult
+from core.sdk import units_per_mm
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -46,9 +48,9 @@ def _ensure_dir(path: str) -> str:
 def _page_size_mm(doc):
     """Return the active page size in millimetres."""
     try:
-        doc.Unit = _CDR_MILLIMETER
+        scale = units_per_mm(doc)
         page = doc.ActivePage
-        return page.SizeWidth, page.SizeHeight
+        return page.SizeWidth / scale, page.SizeHeight / scale
     except Exception:
         return 0, 0
 
@@ -59,7 +61,6 @@ def _prepare_current_page_export(doc) -> int:
     Preview/export tools are read-only with respect to the CDR document. Hidden
     and non-printable layers therefore remain exactly as the designer set them.
     """
-    doc.Unit = _CDR_MILLIMETER
     page = doc.ActivePage
     shapes_count = 0
     try:
@@ -97,7 +98,7 @@ def _page_export_area(app, doc):
     if page_w_mm <= 0 or page_h_mm <= 0:
         return None
     try:
-        return app.CreateRect(0, 0, page_w_mm, page_h_mm)
+        return doc.ActivePage.BoundingBox
     except Exception:
         return None
 

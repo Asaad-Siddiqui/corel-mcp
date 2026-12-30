@@ -1,8 +1,12 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 import os
 from pathlib import Path
 
 from core.connection import get_connection
 from core.models import ToolResult
+from core.sdk import CDR_TEXT_SHAPE as _CDR_TEXT_SHAPE
+from core.sdk import modified as document_modified
+from core.saving import save_as_cdr
 
 
 _CDR_MILLIMETER = 3
@@ -95,44 +99,16 @@ def save_document(path: str = "") -> ToolResult:
                 project_root = Path(__file__).resolve().parent.parent.parent
                 p = project_root / p
             abs_path = str(p.resolve())
-            os.makedirs(os.path.dirname(abs_path), exist_ok=True)
-            
-            saved = False
-            try:
-                opt = conn.app.CreateStructSaveAsOptions()
-                doc.SaveAs(abs_path, opt)
-                saved = True
-            except Exception:
-                pass
-            
-            if not saved:
-                doc.SaveAs(abs_path)
-            
-            saved_path = str(abs_path)
+            saved_path = str(save_as_cdr(doc, abs_path))
+        elif doc.FilePath:
+            doc.Save()
+            saved_path = doc.FullFileName
         else:
-            if hasattr(doc, "FilePath") and doc.FilePath:
-                doc.Save()
-                saved_path = str(os.path.join(doc.FilePath, doc.FileName))
-            else:
-                project_root = Path(__file__).resolve().parent.parent.parent
-                abs_path = str((project_root / "output" / "saved_document.cdr").resolve())
-                os.makedirs(os.path.dirname(abs_path), exist_ok=True)
-                
-                saved = False
-                try:
-                    opt = conn.app.CreateStructSaveAsOptions()
-                    doc.SaveAs(abs_path, opt)
-                    saved = True
-                except Exception:
-                    pass
-                
-                if not saved:
-                    doc.SaveAs(abs_path)
-                    
-                saved_path = str(abs_path)
+            target = Path(__file__).resolve().parents[2] / "output" / "saved_document.cdr"
+            saved_path = str(save_as_cdr(doc, target))
         return {"path": saved_path}
 
-    result = conn.safe_call(_save)
+    result = conn.safe_call(_save, idempotent=False)
     if result["success"]:
         final_path = str(result["result"]["path"])
         return ToolResult.ok(f"文档已保存: {final_path}")
@@ -154,7 +130,7 @@ def close_document() -> ToolResult:
         if not doc:
             raise RuntimeError("没有打开的文档")
         name = doc.FileName or "未命名"
-        modified = doc.Modified if hasattr(doc, "Modified") else False
+        modified = document_modified(doc)
         doc.Close()
         return {"name": name, "had_unsaved_changes": modified}
 
@@ -231,7 +207,7 @@ def get_document_info() -> ToolResult:
             shapes = page.Shapes
             shapes_count = shapes.Count
             for s in shapes:
-                if s.Type == 3:  # cdrTextShape
+                if s.Type == _CDR_TEXT_SHAPE:  # cdrTextShape
                     text_shapes += 1
         except Exception:
             pass
@@ -289,19 +265,7 @@ def list_all_text_shapes(page_index: int = 0, content_preview_len: int = 40) -> 
 
         items = []
         for s in page.Shapes:
-            # 判断是否文字形状：Type==3 快速路径，失败则 duck-typing
-            is_text = False
-            try:
-                is_text = s.Type == 3
-            except Exception:
-                pass
-            if not is_text:
-                try:
-                    _ = s.Text.Story
-                    is_text = True
-                except Exception:
-                    pass
-            if not is_text:
+            if s.Type != _CDR_TEXT_SHAPE:
                 continue
 
             item = {"name": "", "shape_id": "", "text_type": "unknown",

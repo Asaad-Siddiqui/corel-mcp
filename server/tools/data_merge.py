@@ -1,3 +1,4 @@
+# Modified in 2026 by the Corel MCP contributors. See NOTICE.
 """数据合并工具 — Excel 数据读取、批量数据合并、条码/QR 码生成"""
 
 import os
@@ -5,6 +6,8 @@ import tempfile
 
 from core.connection import get_connection
 from core.models import ToolResult
+from core.sdk import CDR_TEXT_SHAPE as _CDR_TEXT_SHAPE
+from core.saving import save_as_cdr
 
 
 def read_excel_data(path: str, sheet: int = 0, has_header: bool = True) -> ToolResult:
@@ -72,8 +75,8 @@ def merge_record(template_path: str, data: dict, output_path: str) -> ToolResult
                 shapes = page.Shapes
                 for s in shapes:
                     try:
-                        if s.Type == 3 and s.Name == key:  # cdrTextShape
-                            s.Text.Story = str(value)
+                        if s.Type == _CDR_TEXT_SHAPE and s.Name == key:  # cdrTextShape
+                            s.Text.Story.Text = str(value)
                             replaced[key] = str(value)[:30]
                             break
                     except Exception:
@@ -83,11 +86,11 @@ def merge_record(template_path: str, data: dict, output_path: str) -> ToolResult
         dirpath = os.path.dirname(output_path)
         if dirpath:
             os.makedirs(dirpath, exist_ok=True)
-        doc.SaveAs(output_path)
+        save_as_cdr(doc, output_path)
         doc.Close()
         return {"template": template_path, "output": output_path, "replaced": replaced}
 
-    result = conn.safe_call(_merge)
+    result = conn.safe_call(_merge, idempotent=False)
     if result["success"]:
         cnt = len(result["result"]["replaced"])
         return ToolResult.ok(f"合并完成: {cnt} 处替换 → {output_path}", **result["result"])
